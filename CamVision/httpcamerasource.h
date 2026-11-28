@@ -1,0 +1,86 @@
+#ifndef HTTPCAMERASOURCE_H
+#define HTTPCAMERASOURCE_H
+
+#include "icamerasource.h"
+#include "fpscounter.h"
+
+#include <QByteArray>
+#include <QStringList>
+#include <QTimer>
+#include <QUrl>
+
+class QNetworkAccessManager;
+class QNetworkReply;
+
+class HttpCameraSource : public ICameraSource
+{
+    Q_OBJECT
+public:
+    explicit HttpCameraSource(QObject *parent = nullptr);
+
+    SourceType sourceType() const override;
+    QString displayName() const override;
+
+    void setEndpoint(const QString &endpoint) override;
+    QString endpoint() const override;
+
+    void refreshEndpoints() override;
+    void captureFrame() override;
+    void startStream() override;
+    void deactivate(DeactivateReason reason) override;
+
+private:
+    enum class RequestMode
+    {
+        None,
+        Capture,
+        Stream
+    };
+
+    QString normalizedEndpoint(const QString &endpoint) const;
+    QStringList suggestedEndpoints() const;
+    QUrl urlForPath(const QString &path) const;
+
+    void startCaptureRequest();
+    void StartStreamRequest();
+    void abortCurrentRequest();
+
+    void onReplyReadyRead(QNetworkReply *reply);
+    void onReplyMetaDataChanged(QNetworkReply *reply);
+    void onReplyFinished(QNetworkReply *reply);
+
+    bool readStreamBoundary(QNetworkReply *reply);
+    void parseMjpegBuffer();
+    void publishJpegFrame(const QByteArray &jpeg, quint32 frameId);
+
+    void onStallTimeOut();
+    void onReconnecTimeOut();
+    void failStream(const QString &reason, QNetworkReply *reply = nullptr);
+    void scheduleReconnect(const QString &reason);
+
+    void updateStatus(const QString &text);
+
+private:
+    QString m_endpoint;
+    QString m_lastStatusText;
+
+    QNetworkAccessManager *m_network = nullptr; //负责发送http请求
+    QNetworkReply *m_reply = nullptr;
+    RequestMode m_requestMode = RequestMode::None;
+
+    QTimer *m_stallTimer = nullptr; //检测视频流是否长时间没有完整帧
+    QTimer *m_reconnectTimer = nullptr; //控制异常后的自动重连
+
+    QByteArray m_streamBuffer;
+    QByteArray m_boundary;
+
+    bool m_streaming = false;
+    int m_reconnectAttempts = 0; //重连次数
+
+    bool m_hasLastFrameId = false;
+    quint32 m_lastFrameId = 0;
+
+    FpsCounter m_fpsCounter;
+};
+
+#endif // HTTPCAMERASOURCE_H

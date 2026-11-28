@@ -1,0 +1,73 @@
+#ifndef MAINWINDOW_H
+#define MAINWINDOW_H
+
+#include <QMainWindow>
+#include <QPlainTextEdit>
+#include "icamerasource.h"
+
+QT_BEGIN_NAMESPACE
+namespace Ui { class MainWindow; }
+QT_END_NAMESPACE
+
+class QDockWidget;
+class SerialCameraSource;
+class HttpCameraSource;
+class QCloseEvent;
+
+class MainWindow : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    MainWindow(QWidget *parent = nullptr);
+    ~MainWindow();
+
+private slots:
+    void on_btnConnect_clicked();
+    void on_btnDisconnect_clicked();
+    void onConnectionFailed(const QString &reason);
+
+    void on_btnCapture_clicked();
+    void on_btnStart_clicked();
+    void on_btnStop_clicked();
+    void on_btnRefreshPorts_clicked();
+
+    void onFrameReady(const QImage &image);
+    void onEndpointsChanged(const QStringList &ports);
+    void onSourceTypeChanged(int index);
+    void onStatusChanged(const QString &text);
+    void onFpsUpdated(double fps);
+    void onSourceDeactivationFinished(ICameraSource::DeactivateReason reason, bool confirmed);
+
+    void appendLogMessage(const QString &timestamp, const QString &levelText, const QString &message);
+
+    void on_showLogs_clicked();
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
+private:
+    Ui::MainWindow *ui;
+    SerialCameraSource *m_serialSource = nullptr;
+    HttpCameraSource *m_httpSource = nullptr;
+    ICameraSource *m_currentSource = nullptr;
+    ICameraSource *m_pendingSourceTarget = nullptr;
+
+    void bindSource(ICameraSource *source);
+    void updateEndpointLabel();
+    void setOfflineState();
+    void setupLogDock();
+    void updateResolutionLabel(const QSize &size);
+    void deactivateCurrentSource(ICameraSource::DeactivateReason reason);
+
+    bool m_closePending = false;
+    bool m_allowClose = false;
+
+    QImage m_currentImage;
+    QDockWidget *m_logDock = nullptr;
+    QPlainTextEdit *m_logView = nullptr;
+
+
+};
+
+#endif // MAINWINDOW_H

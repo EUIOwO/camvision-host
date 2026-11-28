@@ -1,0 +1,105 @@
+#ifndef ICAMERASOURCE_H
+#define ICAMERASOURCE_H
+
+#include <QObject>
+#include <QImage>
+#include <QStringList>
+
+#include <camerasettings.h>
+
+class ICameraSource : public QObject
+{
+    Q_OBJECT
+
+public:
+    enum class SourceType{
+        Serial,
+        Http,
+        Uvc
+    };
+    Q_ENUM(SourceType)
+    
+    enum class DeactivateReason {
+        StopStreaming,
+        Disconnect,
+        SwitchSource,
+        AppShutdown
+    };
+    Q_ENUM(DeactivateReason)
+
+    enum class SourceState{
+        Idle,
+        Connecting,
+        Ready,
+        Streaming,
+        Stopping,
+        Error
+    };
+    Q_ENUM(SourceState)
+
+    explicit ICameraSource(QObject *parent = nullptr) : QObject(parent){
+    }
+
+    virtual ~ICameraSource() = default;
+
+    virtual SourceType sourceType() const = 0;
+    virtual QString displayName() const = 0;
+
+    virtual void setEndpoint(const QString &endpoint) = 0;
+    virtual QString endpoint() const = 0;
+
+    virtual void refreshEndpoints() = 0;
+    virtual void captureFrame() = 0;
+    virtual void startStream() = 0;
+
+    virtual void deactivate(DeactivateReason reason) = 0;
+    virtual SourceState state() const{
+        return m_state;
+    }
+    virtual void stopStream(){
+        deactivate(DeactivateReason::StopStreaming);
+    }
+    
+    virtual void stop(){
+        deactivate(DeactivateReason::Disconnect);
+    }
+public slots:
+    //统一接收设置请求，未配置的源明确拒绝，不能静默假装成功。
+    virtual void applySettings(const CameraSettings &settings, quint64 requestId)
+    {
+        Q_UNUSED(settings);
+        SettingResult r;
+        r.outcome = SettingOutcome::NotSupported;
+        r.reason == QStringLiteral("当前相机源尚未支持相机设置");
+        emit settingFinished(requestId, r);
+    }
+
+
+signals:
+    void frameReady(const QImage &image);
+    void connectionFailed(const QString &reason);
+    void endpointsChanged(const QStringList &endpoints);
+    void statusChanged(const QString &text);
+    void fpsUpdated(double fps);
+    void stateChanged(SourceState state);
+
+    //用请求编号过滤过期结果：成功时 actual 是确认应用的参数，失败时 actual 不作为可信状态，UI 保留上一次确认值并显示 reason。
+    void settingFinished(quint64 requestId, const SettingResult &result);
+
+    //异步完成信号
+    //confirmed = false 表示超时或连接不可用，停用流程已结束但设备未确认
+    void deactivationFinished(DeactivateReason reason, bool confirmed);
+
+protected:
+    void setState(SourceState state){
+        if(m_state == state){
+            return;
+        }
+        m_state = state;
+        emit stateChanged(state);
+    }
+private:
+    SourceState m_state = SourceState::Idle;
+};
+
+#endif // ICAMERASOURCE_H

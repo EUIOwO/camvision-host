@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:html="http://www.w3.org/TR/REC-html40">
+ <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
+  <Author>TRAE</Author>
+  <LastAuthor>TRAE</LastAuthor>
+  <Created>2026-09-20T00:00:00Z</Created>
+  <Version>16.00</Version>
+ </DocumentProperties>
+ <ExcelWorkbook xmlns="urn:schemas-microsoft-com:office:excel">
+  <ProtectStructure>False</ProtectStructure>
+  <ProtectWindows>False</ProtectWindows>
+ </ExcelWorkbook>
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal">
+   <Alignment ss:Vertical="Center"/>
+   <Borders/>
+   <Font ss:FontName="Microsoft YaHei" x:CharSet="134" ss:Size="10" ss:Color="#000000"/>
+   <Interior/>
+   <NumberFormat/>
+   <Protection/>
+  </Style>
+  <Style ss:ID="Header">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Font ss:FontName="Microsoft YaHei" x:CharSet="134" ss:Bold="1" ss:Size="10"/>
+   <Interior ss:Color="#D9EAF7" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="Done">
+   <Interior ss:Color="#E2F0D9" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="Todo">
+   <Interior ss:Color="#FFF2CC" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="P0">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Font ss:FontName="Microsoft YaHei" x:CharSet="134" ss:Bold="1" ss:Color="#FFFFFF"/>
+   <Interior ss:Color="#C00000" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="P1">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Font ss:FontName="Microsoft YaHei" x:CharSet="134" ss:Bold="1"/>
+   <Interior ss:Color="#FFD966" ss:Pattern="Solid"/>
+  </Style>
+  <Style ss:ID="P2">
+   <Alignment ss:Horizontal="Center" ss:Vertical="Center"/>
+   <Font ss:FontName="Microsoft YaHei" x:CharSet="134" ss:Bold="1"/>
+   <Interior ss:Color="#BDD7EE" ss:Pattern="Solid"/>
+  </Style>
+ </Styles>
+
+ <Worksheet ss:Name="总目标">
+  <Table>
+   <Column ss:Width="90"/>
+   <Column ss:Width="160"/>
+   <Column ss:Width="300"/>
+   <Column ss:Width="260"/>
+   <Row>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">分类</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">目标</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">说明</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">当前策略</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">项目总目标</Data></Cell>
+    <Cell><Data ss:Type="String">构建多链路视觉识别系统</Data></Cell>
+    <Cell><Data ss:Type="String">基于 ESP32-S3 与 Qt，实现图像采集、传输、显示、识别与播报</Data></Cell>
+    <Cell><Data ss:Type="String">先稳定串口基线，再抽象接口并接回 HTTP</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">链路目标</Data></Cell>
+    <Cell><Data ss:Type="String">支持三种图像输入链路</Data></Cell>
+    <Cell><Data ss:Type="String">USB 串口 JPEG、WiFi HTTP/MJPEG、UVC</Data></Cell>
+    <Cell><Data ss:Type="String">优先 HTTP 作为主链路，串口作为调试链路，UVC 后置</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">客户端目标</Data></Cell>
+    <Cell><Data ss:Type="String">形成统一视频源架构</Data></Cell>
+    <Cell><Data ss:Type="String">统一显示、日志、FPS、识别入口，屏蔽底层链路差异</Data></Cell>
+    <Cell><Data ss:Type="String">后续抽象 ICameraSource</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">硬件目标</Data></Cell>
+    <Cell><Data ss:Type="String">迁移到 ESP32-S3 N16R8 CAM</Data></Cell>
+    <Cell><Data ss:Type="String">替换杜邦线外接 OV2640 方案，提高采集稳定性</Data></Cell>
+    <Cell><Data ss:Type="String">新板到货后迁移下位机代码</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">识别目标</Data></Cell>
+    <Cell><Data ss:Type="String">完成视觉识别与播报闭环</Data></Cell>
+    <Cell><Data ss:Type="String">支持 OpenCV 识别、结果显示、语音播报</Data></Cell>
+    <Cell><Data ss:Type="String">先完成统一帧入口，再接入识别链路</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+
+ <Worksheet ss:Name="已完成">
+  <Table>
+   <Column ss:Width="90"/>
+   <Column ss:Width="180"/>
+   <Column ss:Width="100"/>
+   <Column ss:Width="95"/>
+   <Column ss:Width="95"/>
+   <Column ss:Width="320"/>
+   <Row>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">类别</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">事项</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">当前状态</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">计划开始</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">计划完成</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">备注</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">下位机</Data></Cell>
+    <Cell><Data ss:Type="String">摄像头初始化</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-06</Data></Cell>
+    <Cell><Data ss:Type="String">2026-06</Data></Cell>
+    <Cell><Data ss:Type="String">PSRAM 配置问题已定位并解决</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">下位机</Data></Cell>
+    <Cell><Data ss:Type="String">USB 串口 JPEG 协议</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">支持 CAM0 帧头二进制图传</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">下位机</Data></Cell>
+    <Cell><Data ss:Type="String">命令集</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">支持 PING、CAPTURE、STREAM_ON、STREAM_OFF</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">下位机</Data></Cell>
+    <Cell><Data ss:Type="String">图像方向与颜色修正</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">当前外接 OV2640 可正常显示彩色正向图像</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">串口连接与图像显示</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">支持抓拍与视频流显示</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">图片保存</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-06</Data></Cell>
+    <Cell><Data ss:Type="String">2026-06</Data></Cell>
+    <Cell><Data ss:Type="String">支持保存当前图像到本地</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">运行日志窗口</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">日志同步输出到控制台与界面</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">FPS 基础显示</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">支持基础帧率显示</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">分辨率显示</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">显示当前图像分辨率</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">文档</Data></Cell>
+    <Cell><Data ss:Type="String">视觉识别项目.md</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-06</Data></Cell>
+    <Cell><Data ss:Type="String">持续更新</Data></Cell>
+    <Cell><Data ss:Type="String">已记录需求、问题与实施步骤</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">文档</Data></Cell>
+    <Cell><Data ss:Type="String">项目任务清单</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">持续更新</Data></Cell>
+    <Cell><Data ss:Type="String">已建立 Excel 工作簿版本，便于后续同步进度</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+
+ <Worksheet ss:Name="未完成">
+  <Table>
+   <Column ss:Width="90"/>
+   <Column ss:Width="80"/>
+   <Column ss:Width="180"/>
+   <Column ss:Width="95"/>
+   <Column ss:Width="95"/>
+   <Column ss:Width="300"/>
+   <Column ss:Width="220"/>
+   <Row>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">阶段</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">优先级</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">事项</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">计划开始</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">计划完成</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">说明</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">依赖</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">阶段2</Data></Cell>
+    <Cell ss:StyleID="P0"><Data ss:Type="String">P0</Data></Cell>
+    <Cell><Data ss:Type="String">抽象统一相机源接口</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">设计 ICameraSource，重构当前串口实现为 SerialCameraSource</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖当前串口链路基线可用</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">阶段3</Data></Cell>
+    <Cell ss:StyleID="P0"><Data ss:Type="String">P0</Data></Cell>
+    <Cell><Data ss:Type="String">接回 WiFi HTTP/MJPEG</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">2026-10</Data></Cell>
+    <Cell><Data ss:Type="String">下位机恢复 /capture 与 /stream，Qt 新增 HttpCameraSource</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一接口设计</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">阶段4</Data></Cell>
+    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell><Data ss:Type="String">链路选择 UI</Data></Cell>
+    <Cell><Data ss:Type="String">2026-10</Data></Cell>
+    <Cell><Data ss:Type="String">2026-10</Data></Cell>
+    <Cell><Data ss:Type="String">支持 USB 串口、WiFi HTTP、UVC 三种链路切换</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖 Serial/HTTP 源</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">阶段4</Data></Cell>
+    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell><Data ss:Type="String">统一帧入口</Data></Cell>
+    <Cell><Data ss:Type="String">2026-10</Data></Cell>
+    <Cell><Data ss:Type="String">2026-10</Data></Cell>
+    <Cell><Data ss:Type="String">将显示与识别逻辑统一接入 QImage 帧输入</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一接口</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">阶段5</Data></Cell>
+    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell><Data ss:Type="String">接入 OpenCV 识别链路</Data></Cell>
+    <Cell><Data ss:Type="String">2026-10</Data></Cell>
+    <Cell><Data ss:Type="String">2026-11</Data></Cell>
+    <Cell><Data ss:Type="String">打通手掌检测、手指数统计、数字识别</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一帧入口</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">阶段5</Data></Cell>
+    <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
+    <Cell><Data ss:Type="String">接入语音播报链路</Data></Cell>
+    <Cell><Data ss:Type="String">2026-11</Data></Cell>
+    <Cell><Data ss:Type="String">2026-11</Data></Cell>
+    <Cell><Data ss:Type="String">联动 MAX98357 或客户端播报模块</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖识别结果输出</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">阶段6</Data></Cell>
+    <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
+    <Cell><Data ss:Type="String">接入 UVC</Data></Cell>
+    <Cell><Data ss:Type="String">2026-11</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">评估乐鑫官方 UVC 方案并实现 UvcCameraSource</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一接口与 UI</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">阶段7</Data></Cell>
+    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell><Data ss:Type="String">迁移到 ESP32-S3 N16R8 CAM</Data></Cell>
+    <Cell><Data ss:Type="String">待板到货</Data></Cell>
+    <Cell><Data ss:Type="String">待板到货后 1 周</Data></Cell>
+    <Cell><Data ss:Type="String">核对 pin map、camera_config、串口协议与 WiFi 图传</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖新板到货</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">持续优化</Data></Cell>
+    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell><Data ss:Type="String">日志系统增强</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">持续进行</Data></Cell>
+    <Cell><Data ss:Type="String">增加清空日志、导出日志、日志级别筛选</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">可并行开发</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">持续优化</Data></Cell>
+    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell><Data ss:Type="String">FPS 系统增强</Data></Cell>
+    <Cell><Data ss:Type="String">2026-09</Data></Cell>
+    <Cell><Data ss:Type="String">持续进行</Data></Cell>
+    <Cell><Data ss:Type="String">增加平均 FPS、丢帧统计、显示规则统一</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">可并行开发</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>

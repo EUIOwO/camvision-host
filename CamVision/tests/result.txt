@@ -1,0 +1,9 @@
+********* Start testing of ProjectStructureTest *********
+Config: Using QtTest library 5.12.9, Qt 5.12.9 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 7.3.0)
+PASS   : ProjectStructureTest::initTestCase()
+PASS   : ProjectStructureTest::mainWindowUi_hasSourceSelector()
+PASS   : ProjectStructureTest::proFile_includesHttpCameraSource()
+PASS   : ProjectStructureTest::taskList_marksUnifiedCameraSourceDone()
+PASS   : ProjectStructureTest::cleanupTestCase()
+Totals: 5 passed, 0 failed, 0 skipped, 0 blacklisted, 2ms
+********* Finished testing of ProjectStructureTest *********

@@ -3,6 +3,7 @@
 
 #include "icamerasource.h"
 #include "fpscounter.h"
+#include "frameparser.h"
 
 #include <QSerialPort>
 #include <QTimer>
@@ -41,7 +42,7 @@ private slots:
 private:
     bool openPort(bool allowReconnect);
     void closePort();
-    void parseFrame();
+    void dispatchFrame(const CameraFrame &frame);
     void publishFrame(const QByteArray &frameData, quint32 frameId, bool streamingFrame);
 
     void startReconnect(const QString &statusText);
@@ -63,7 +64,7 @@ private:
 private:
     QString m_portName;
     QSerialPort *m_serialPort = nullptr;
-    QByteArray m_buffer;
+    FrameParser m_parser;
     QByteArray m_pendingCommand;
     QTimer *m_streamTimeoutTimer = nullptr;
     QTimer *m_reconnectTimer = nullptr;
@@ -71,12 +72,12 @@ private:
     QTimer *m_keepAliveTimer = nullptr;
     QTimer *m_settingsTimer = nullptr; //设置确认倒计时
 
-    bool m_busy = false;
-    bool m_streaming = false;
-    bool m_manualStop = false;
-    bool m_waitingCapture = false;
-    bool m_reconnecting = false;
-    bool m_deactivationPending = false;
+    bool m_busy = false; //抓拍忙碌状态
+    bool m_streaming = false; //视频流状态
+    bool m_manualStop = false; //手动停止
+    bool m_waitingCapture = false; //等待抓拍结果
+    bool m_reconnecting = false; //重连
+    bool m_deactivationPending = false; //等待停流确认
     bool m_settingsPending = false; //同一源只允许一个待确认设置，避免结果与请求错配
 
 

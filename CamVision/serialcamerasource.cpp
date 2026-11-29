@@ -8,10 +8,6 @@
 
 namespace
 {
-    const QByteArray kPacketMagic("CAM0", 4);
-    const int kHeaderSize = 13; // 4 bytes magic + 1 byte type + 4 bytes frame id + 4 bytes length
-    const int kMaxFrameSize = 1024 * 1024;
-
     const QByteArray kCaptureCommand("CAPTURE\n");
     const QByteArray kStreamOnCommand("STREAM_ON\n");
     const QByteArray kStreamOffCommand("STREAM_OFF\n");
@@ -279,7 +275,7 @@ bool SerialCameraSource::openPort(bool allowReconnect)
     }
 
     m_serialPort->clear();
-    m_buffer.clear();
+    m_parser.reset();
     m_lastFailure.clear();
 
     stopReconnect();
@@ -300,7 +296,7 @@ void SerialCameraSource::closePort()
     m_busy = false;
     m_streaming = false;
     m_waitingCapture = false;
-    m_buffer.clear();
+    m_parser.reset();
     resetFps();
 
     if (m_serialPort->isOpen())
@@ -598,27 +594,17 @@ void SerialCameraSource::onSerialReadyRead()
         return;
     }
 
-    m_buffer += data;
+    m_parser.append(data);
 
     if (m_waitingCapture || m_streaming)
     {
         m_streamTimeoutTimer->start(kReplyTimeoutMs);
     }
 
-    if (m_buffer.size() > kMaxFrameSize + kHeaderSize + 256)
+    while(auto frame = m_parser.next())
     {
-        const int magicPos = m_buffer.lastIndexOf(kPacketMagic);
-        if (magicPos >= 0)
-        {
-            m_buffer = m_buffer.mid(magicPos);
-        }
-        else
-        {
-            m_buffer.clear();
-        }
+        dispatchFrame(*frame);
     }
-
-    parseFrame();
 }
 
 void SerialCameraSource::onSerialError(QSerialPort::SerialPortError error)
@@ -757,84 +743,50 @@ void SerialCameraSource::publishFrame(const QByteArray &frameData, quint32 frame
     Logger::instance().debug(QString("[串口相机] 收到%1帧 id=%2 bytes=%3").arg(streamingFrame ? "视频" : "抓拍").arg(frameId).arg(frameData.size()));
 }
 
-void SerialCameraSource::parseFrame()
+void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
 {
-    while (true)
+    switch(frame.type)
     {
-        const int magicPos = m_buffer.indexOf(kPacketMagic);
-        if (magicPos < 0)
-        {
-            if (m_buffer.size() > kPacketMagic.size() - 1)
+        case FrameType :: ControlAck:
+            if(m_deactivationPending && frame.frameId == m_pendingStopRequestId)
             {
-                m_buffer = m_buffer.right(kPacketMagic.size() - 1);
-            }
-            return;
-        }
-
-        if (magicPos > 0)
-        {
-            m_buffer.remove(0, magicPos);
-        }
-
-        if (m_buffer.size() < kHeaderSize)
-        {
-            return;
-        }
-
-        const quint8 packetType = static_cast<quint8>(m_buffer.at(4));
-        const quint32 frameId = qFromLittleEndian<quint32>(
-            reinterpret_cast<const uchar *>(m_buffer.constData() + 5));
-        const quint32 payloadLength = qFromLittleEndian<quint32>(
-            reinterpret_cast<const uchar *>(m_buffer.constData() + 9));
-
-        if (packetType == 3 && payloadLength == 0)
-        {
-            m_buffer.remove(0, kHeaderSize);
-            if (m_deactivationPending && frameId == m_pendingStopRequestId)
-            {
-                Logger::instance().info(QString("[串口相机] 收到停流 ACK id=%1").arg(frameId));
+                Logger::instance().info(QString("[串口相机] 收到停流 ACK id=%1").arg(frame.frameId));
                 finishDeactivation(true);
             }
             else
             {
-                Logger::instance().debug(QString("[串口相机] 忽略过期或非预期 ACK id=%1").arg(frameId));
+                Logger::instance().debug(QString("[串口相机] 忽略过期或非预期 ACK id = %1").arg(frame.frameId));
             }
-
-            continue;
-        }
-
-        if (payloadLength == 0 || payloadLength > static_cast<quint32>(kMaxFrameSize))
-        {
-            m_buffer.remove(0, kPacketMagic.size());
-            continue;
-        }
-
-        if (m_buffer.size() < kHeaderSize + static_cast<int>(payloadLength))
-        {
             return;
-        }
-
-        const QByteArray frame = m_buffer.mid(kHeaderSize, payloadLength);
-        m_buffer.remove(0, kHeaderSize + payloadLength);
-
-        if (packetType == 1)
-        {
+        
+        case FrameType::Capture:
+            if(frame.payload.isEmpty())
+            {
+                Logger::instance().warning(QString("[串口相机] 空载荷抓拍帧 id=%1").arg(frame.frameId));
+                return;
+            }
             m_busy = false;
             m_waitingCapture = false;
-            m_streamTimeoutTimer->stop();
-            publishFrame(frame, frameId, false);
-            continue;
-        }
-
-        if (packetType == 2)
-        {
-            publishFrame(frame, frameId, true);
-            continue;
-        }
-
-        Logger::instance().warning(
-            QString("[串口相机] 未知包类型 type=%1 id=%2")
-                .arg(packetType)
-                .arg(frameId));
+            publishFrame(frame.payload, frame.frameId, false);
+            return;
+        
+        case FrameType::Stream:
+            if(frame.payload.isEmpty())
+            {
+                Logger::instance().warning(QString("[串口相机] 空载荷视频帧 id=%1").arg(frame.frameId));
+                return;
+            }
+            publishFrame(frame.payload, frame.frameId, true);
+            return;
+        
+        case FrameType::SettingsResult:
+            //TODO:相机设置 finishSettings
+            Logger::instance().debug(QString("[串口相机] 收到设置结果 id = %1 byte = %2")
+            .arg(frame.frameId).arg(frame.payload.size()));
+            return;
+        
+        default:
+            Logger::instance().warning(QString("[串口相机] 未处理的帧类型 %1").arg(frameTypeName(frame.type)));
+            return;
     }
 }

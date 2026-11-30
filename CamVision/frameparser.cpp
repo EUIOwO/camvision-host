@@ -3,7 +3,9 @@
 
 namespace
 {
-    const QByteArray kMagic("CAM0", 4);
+    const QByteArray kMagicPrefix("CAM", 3);
+    const char kVersionLegacy = '0';     //V1：CAM0,13字节头，无校验
+    const char kVersionCrc = '1';        //V2: CAM1,13字节头+2字节尾部CRC16
 }
 std::optional<FrameType> frameTypeFromWire(quint8 raw)
 {
@@ -45,11 +47,11 @@ std::optional<CameraFrame> FrameParser::next()
 {
     for(;;)
     {
-        //1.对齐到帧头：找不到CAM0就只保留末尾3字节（魔数可能被切开）
-        const int pos = m_buffer.indexOf(kMagic);
+        //1.对齐到帧头CAM
+        const int pos = m_buffer.indexOf(kMagicPrefix);
         if(pos < 0)
         {
-            const int keep = kMagic.size() - 1;
+            const int keep = kMagicPrefix.size() - 1;
             if(m_buffer.size() > keep)
             {
                 const int drop = m_buffer.size() - keep;
@@ -64,7 +66,21 @@ std::optional<CameraFrame> FrameParser::next()
             m_stats.droppedBytes += static_cast<quint64>(pos);
         }
 
-        //2.帧头没对齐：等下一批数据
+        //2.第四个字节决定协议版本
+        if(m_buffer.size() < kMagicPrefix.size() + 1)
+        {
+            return std::nullopt;
+        }
+        const char version = m_buffer.at(kMagicPrefix.size());
+        const bool crcFrame = (version == kVersionCrc);
+        if(!crcFrame && version != kVersionLegacy)
+        {
+            m_buffer.remove(0, 1);
+            m_stats.droppedBytes += 1;
+            m_stats.resyncCount += 1;
+            continue;
+        }
+
         if(m_buffer.size() < kHeaderSize)
         {
             return std::nullopt;
@@ -75,7 +91,6 @@ std::optional<CameraFrame> FrameParser::next()
         const quint32 id = qFromLittleEndian<quint32>(raw + 5);
         const quint32 len = qFromLittleEndian<quint32>(raw + 9);
 
-        //3.帧头不可信：只丢1字节重扫。丢4字节更快，但可能跨过真正的帧头；这里你宁可慢也不漏
         if(!type || len > static_cast<quint32>(kMaxFrameSize))
         {
             m_buffer.remove(0, 1);
@@ -84,11 +99,29 @@ std::optional<CameraFrame> FrameParser::next()
             continue;
         }
 
-        //4.负载没收全:等待
-        const int total = kHeaderSize + static_cast<int>(len);
+        const int total = kHeaderSize + static_cast<int>(len) + (crcFrame ? kCrcSize : 0);
         if(m_buffer.size() < total)
         {
             return std::nullopt;
+        }
+
+        //3.CRC覆盖 type..payload(含长度字段本身)
+        if(crcFrame)
+        {
+            const quint16 expected = qFromLittleEndian<quint16>(raw + kHeaderSize + len);
+            const quint16 actual = crc16Ccitt(m_buffer.constData() + 4, 9 + static_cast<int>(len));
+            if(expected != actual)
+            {
+                m_buffer.remove(0, 1);
+                m_stats.droppedBytes += 1;
+                m_stats.resyncCount += 1;
+                m_stats.crcErrors += 1;
+                continue;
+            }
+        }
+        else
+        {
+            m_stats.legacyFrames += 1;
         }
 
         CameraFrame frame;
@@ -108,5 +141,23 @@ void FrameParser::reset()
     //统计不清零：重连是运维事实，应该留在指标里
 }
 
-
-
+quint16 crc16Ccitt(const char *data, int len)
+{
+    quint16 crc = 0xFFFF;
+    for(int i = 0; i < len; i++)
+    {
+        crc ^= static_cast<quint16>(static_cast<quint8>(data[i])) << 8;
+        for(int bit = 0; bit < 8; bit++)
+        {
+            if(crc & 0x8000)
+            {
+                crc = static_cast<quint16>((crc << 1) ^ 0x1021);
+            }
+            else
+            {
+                crc = static_cast<quint16>(crc << 1);
+            }
+        }
+    }
+    return crc;
+}

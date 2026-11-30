@@ -55,6 +55,9 @@ struct FrameParserStats
     quint64 resyncCount     = 0; //帧头不可信导致重新同步次数
     quint64 droppedBytes    = 0; //重同步/丢垃圾时丢弃的字节数
 
+    quint64 crcErrors       = 0; //v2帧CRC校验失败次数
+    quint64 legacyFrames    = 0; //仍按v1（CAM0）解析成功的帧数，灰度期观察用
+
 };
 
 struct SettingResultPyload
@@ -75,17 +78,22 @@ struct SettingResultPyload
     static std::optional<SettingResultPyload> fromPayLoad(const QByteArray &payload);
 };
 
-// 线上字节 → 枚举；不在白名单内返回 nullopt，解析器据此重同步
+// 线上字节 → 枚举；不在白名单内返回 nullopt，解析器据此重同步   
 std::optional<FrameType> frameTypeFromWire(quint8 raw);
 
 //日志/断言用的刻度名字，不依赖moc
 const char *frameTypeName(FrameType type);
 
+// CRC-16/CCITT-FALSE：poly 0x1021, init 0xFFFF, 不反射, 无 xorout
+// 标准检查值 crc16Ccitt("123456789") == 0x29B1
+quint16 crc16Ccitt(const char *data, int len);
+
 // 纯流式解析器：不持有 IO、不依赖事件循环、不发射信号，因此可以纯内存测试。
 class FrameParser
 {
 public:
-    static constexpr int kHeaderSize = 13; //CAN0 + type + id + length
+    static constexpr int kHeaderSize = 13; // v1/v2共用 CAM0 + type + id + length
+    static constexpr int kCrcSize = 2;  // 仅v2：载荷之后的尾部校验
     static constexpr int kMaxFrameSize = 1024 * 1024;   //单帧上限1MiB
 
     //喂任意切分的数据：串口的半包、粘包都由内部缓冲消化

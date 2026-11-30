@@ -12,23 +12,27 @@ Q_DECLARE_METATYPE(SettingOutcome)
 
 namespace
 {
-    //按照协议造一个合法数据包
+    // 按照协议造一个合法数据包
     QByteArray makeFrame(FrameType type, quint32 frameId, const QByteArray payload)
     {
-        QByteArray frame("CAM0", 4); //Magic字段：CAM0
-        frame.append(char(static_cast<quint8>(type)));  //Type字段，1字节
+        QByteArray body;
+        body.append(char(static_cast<quint8>(type)));
 
         char number[4];
         qToLittleEndian<quint32>(frameId, number);
-        frame.append(number, 4);    //ID字段，4字节
+        body.append(number, 4);
         qToLittleEndian<quint32>(static_cast<quint32>(payload.size()), number);
-        frame.append(number, 4);
+        body.append(number, 4);
+        body.append(payload);
 
-        frame.append(payload);
+        QByteArray frame("CAM1", 4);
+        frame.append(body);
+        qToLittleEndian<quint16>(crc16Ccitt(body.constData(), body.size()), number);
+        frame.append(number, 2);
         return frame;
     }
 
-    //只造帧头，载荷长度可以随意声明
+    // 只造帧头，载荷长度可以随意声明
     QByteArray makeHeader(FrameType type, quint32 frameId, quint32 declaredLength)
     {
         QByteArray header("CAM0", 4);
@@ -42,28 +46,42 @@ namespace
         return header;
     }
 
-    //按 chunkSize 切片喂入，模拟串口的任意分包；chunkSize <= 0 表示一次喂完
+    // 按 chunkSize 切片喂入，模拟串口的任意分包；chunkSize <= 0 表示一次喂完
     QList<QByteArray> collectPayloads(FrameParser &parser, const QByteArray &wire, int chunkSize)
     {
-        if(chunkSize <= 0)
+        if (chunkSize <= 0)
         {
             parser.append(wire);
         }
         else
         {
-            for(int offset = 0; offset < wire.size(); offset += chunkSize)
+            for (int offset = 0; offset < wire.size(); offset += chunkSize)
             {
                 parser.append(wire.mid(offset, chunkSize));
             }
         }
 
         QList<QByteArray> payloads;
-        while(auto frame = parser.next())
+        while (auto frame = parser.next())
         {
             payloads.append(frame->payload);
         }
 
         return payloads;
+    }
+
+    QByteArray makeLegacyFrame(FrameType type, quint32 frameId, const QByteArray &payload)
+    {
+        QByteArray frame("CAM0", 4);
+        frame.append(char(static_cast<quint8>(type)));
+
+        char number[4];
+        qToLittleEndian<quint32>(frameId, number);
+        frame.append(number, 4);
+        qToLittleEndian<quint32>(static_cast<quint32>(payload.size()), number);
+        frame.append(number, 4);
+        frame.append(payload);
+        return frame;
     }
 }
 
@@ -86,16 +104,21 @@ private slots:
 
     void settingsOutcomeStateKnown_data();
     void settingsOutcomeStateKnown();
+
+    void crc16KnownAnswer();
+    void rejectsCorruptedPayload();
+    void rejectsCorruptedLength();
+    void acceptsLegacyFrames();
 };
 
 void TstFrameParser::parsesAnyChunking_data()
 {
     QTest::addColumn<QByteArray>("wire");
     QTest::addColumn<int>("chunkSize");
-    QTest::addColumn<QList<QByteArray> >("expected");
+    QTest::addColumn<QList<QByteArray>>("expected");
 
     const QByteArray capture = makeFrame(FrameType::Capture, 7, "JPEG-A");
-    const QByteArray stream  = makeFrame(FrameType::Stream, 8, "JPEG-BB");
+    const QByteArray stream = makeFrame(FrameType::Stream, 8, "JPEG-BB");
 
     QList<QByteArray> two;
     two << "JPEG-A" << "JPEG-BB";
@@ -107,9 +130,9 @@ void TstFrameParser::parsesAnyChunking_data()
     ackOnly << QByteArray();
 
     QTest::newRow("two_frames_in_one_chunk") << (capture + stream) << 0 << two;
-    QTest::newRow("byte_by_byte")            << capture << 1 << one;
-    QTest::newRow("four_byte_chunks")        << capture << 4 << one;
-    QTest::newRow("garbage_prefix")          << (QByteArray("\x01\x02garbage", 9) + capture) << 0 << one;
+    QTest::newRow("byte_by_byte") << capture << 1 << one;
+    QTest::newRow("four_byte_chunks") << capture << 4 << one;
+    QTest::newRow("garbage_prefix") << (QByteArray("\x01\x02garbage", 9) + capture) << 0 << one;
     QTest::newRow("zero_length_control_ack") << makeFrame(FrameType::ControlAck, 42, QByteArray()) << 0 << ackOnly;
 }
 
@@ -123,7 +146,8 @@ void TstFrameParser::parsesAnyChunking()
     const QList<QByteArray> actual = collectPayloads(parser, wire, chunkSize);
 
     QCOMPARE(actual.size(), expected.size());
-    for (int i = 0; i < expected.size(); ++i) {
+    for (int i = 0; i < expected.size(); ++i)
+    {
         QCOMPARE(actual.at(i), expected.at(i));
     }
 }
@@ -132,7 +156,7 @@ void TstFrameParser::keepsGoodFrameAfterCorruptHeader()
 {
     // 声明长度 0x7FFFFFFF，远超 1 MiB 上限，必须被判定为坏帧头
     const QByteArray corrupt = makeHeader(FrameType::Stream, 1, 0x7FFFFFFFu);
-    const QByteArray good    = makeFrame(FrameType::Capture, 7, "JPEG-A");
+    const QByteArray good = makeFrame(FrameType::Capture, 7, "JPEG-A");
 
     FrameParser parser;
     const QList<QByteArray> payloads = collectPayloads(parser, corrupt + good, 0);
@@ -157,7 +181,7 @@ void TstFrameParser::reportsFrameFields()
 void TstFrameParser::ignoresUnknownType()
 {
     const QByteArray unknown = makeHeader(static_cast<FrameType>(9), 1, 0) + "x";
-    const QByteArray good    = makeFrame(FrameType::Capture, 7, "JPEG-A");
+    const QByteArray good = makeFrame(FrameType::Capture, 7, "JPEG-A");
 
     FrameParser parser;
     const QList<QByteArray> payloads = collectPayloads(parser, unknown + good, 0);
@@ -172,7 +196,7 @@ void TstFrameParser::dropsPartialFrameOnReset()
 
     FrameParser parser;
     parser.append(frame.left(6));
-    QVERIFY(!parser.next().has_value());     // 半包：没有帧，但不是错误
+    QVERIFY(!parser.next().has_value()); // 半包：没有帧，但不是错误
 
     parser.reset();
     parser.append(frame);
@@ -187,11 +211,11 @@ void TstFrameParser::dropsPartialFrameOnReset()
 void TstFrameParser::countsBytesAndResyncs()
 {
     FrameParser parser;
-    parser.append(QByteArray("0123456789", 10));   // 没有一个 CAM0
+    parser.append(QByteArray("0123456789", 10)); // 没有一个 CAM0
 
     QVERIFY(!parser.next().has_value());
-    // 只保留末尾 3 字节（魔数可能被切开），因此丢弃 7 字节
-    QCOMPARE(parser.stats().droppedBytes, quint64(7));
+    // 只保留末尾 2字节，因此丢弃 8 字节
+    QCOMPARE(parser.stats().droppedBytes, quint64(8));
     QCOMPARE(parser.stats().bytesIn, quint64(10));
 
     parser.append(makeFrame(FrameType::Stream, 3, "X"));
@@ -226,11 +250,11 @@ void TstFrameParser::settingsOutcomeStateKnown_data()
     QTest::addColumn<bool>("stateKnown");
     QTest::addColumn<bool>("needsRollback");
 
-    QTest::newRow("applied")         << SettingOutcome::Applied        << true  << false;
-    QTest::newRow("rejected")        << SettingOutcome::Rejected       << true  << true;
-    QTest::newRow("busy")            << SettingOutcome::Busy           << true  << true;
-    QTest::newRow("not_supported")   << SettingOutcome::NotSupported   << true  << true;
-    QTest::newRow("timeout")         << SettingOutcome::Timeout        << false << false;
+    QTest::newRow("applied") << SettingOutcome::Applied << true << false;
+    QTest::newRow("rejected") << SettingOutcome::Rejected << true << true;
+    QTest::newRow("busy") << SettingOutcome::Busy << true << true;
+    QTest::newRow("not_supported") << SettingOutcome::NotSupported << true << true;
+    QTest::newRow("timeout") << SettingOutcome::Timeout << false << false;
     QTest::newRow("transport_error") << SettingOutcome::TransportError << false << false;
 }
 
@@ -247,6 +271,48 @@ void TstFrameParser::settingsOutcomeStateKnown()
     QCOMPARE(result.needRollBack(), needsRollback);
 }
 
+void TstFrameParser::crc16KnownAnswer()
+{
+    // 来自 CRC-16/CCITT-FALSE 规范的标准检查值，不是自己算的值自证
+    QCOMPARE(crc16Ccitt("123456789", 9), quint16(0x29B1));
+    QCOMPARE(crc16Ccitt("", 0), quint16(0xFFFF));
+}
+
+void TstFrameParser::rejectsCorruptedPayload()
+{
+    QByteArray wire = makeFrame(FrameType::Stream, 8, "JPEG-BB");
+    wire[wire.size() - 3] = char(wire.at(wire.size() - 3) ^ 0x01); // 翻载荷里的一个 bit
+
+    FrameParser parser;
+    const QList<QByteArray> payloads = collectPayloads(parser, wire, 0);
+
+    QVERIFY(payloads.isEmpty());
+    QCOMPARE(parser.stats().crcErrors, quint64(1));
+}
+
+void TstFrameParser::rejectsCorruptedLength()
+{
+    // 长度被改小 1 字节：帧看起来仍然"完整"，只有 CRC 能发现
+    QByteArray wire = makeFrame(FrameType::Stream, 8, "ABCDEFGH");
+    wire[9] = char(wire.at(9) - 1);
+
+    FrameParser parser;
+    const QList<QByteArray> payloads = collectPayloads(parser, wire, 0);
+
+    QVERIFY(payloads.isEmpty());
+    QCOMPARE(parser.stats().crcErrors, quint64(1));
+}
+
+void TstFrameParser::acceptsLegacyFrames()
+{
+    FrameParser parser;
+    const QList<QByteArray> payloads =
+        collectPayloads(parser, makeLegacyFrame(FrameType::Capture, 11, "OLD"), 0);
+
+    QCOMPARE(payloads.size(), 1);
+    QCOMPARE(payloads.first(), QByteArray("OLD"));
+    QCOMPARE(parser.stats().legacyFrames, quint64(1));
+}
+
 QTEST_MAIN(TstFrameParser)
 #include "tst_frameparser.moc"
-

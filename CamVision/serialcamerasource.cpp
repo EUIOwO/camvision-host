@@ -1,7 +1,5 @@
 #include "serialcamerasource.h"
-
 #include "logger.h"
-
 #include <QImage>
 #include <QSerialPortInfo>
 #include <QtEndian>
@@ -276,6 +274,7 @@ bool SerialCameraSource::openPort(bool allowReconnect)
 
     m_serialPort->clear();
     m_parser.reset();
+    m_frameSequence.reset();
     m_lastFailure.clear();
 
     stopReconnect();
@@ -297,6 +296,7 @@ void SerialCameraSource::closePort()
     m_streaming = false;
     m_waitingCapture = false;
     m_parser.reset();
+    m_frameSequence.reset();
     resetFps();
 
     if (m_serialPort->isOpen())
@@ -745,6 +745,19 @@ void SerialCameraSource::publishFrame(const QByteArray &frameData, quint32 frame
 
 void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
 {
+    if(frame.type == FrameType::Capture || frame.type == FrameType::Stream)
+    {
+        const SequenceEvent ev = m_frameSequence.observe(frame.frameId);
+        if(ev.lost > 0)
+        {
+            Logger::instance().warning(QString("[串口相机] 丢帧 %1 （当前id=%2）").arg(ev.lost).arg(frame.frameId));
+        }
+        if(ev.rebased)
+        {
+            Logger::instance().warning(QString("[串口相机] 序号基准重置（id=%1），设备可能重启").arg(frame.frameId));
+        }
+    }
+
     switch(frame.type)
     {
         case FrameType :: ControlAck:
@@ -775,6 +788,9 @@ void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
             {
                 Logger::instance().warning(QString("[串口相机] 空载荷视频帧 id=%1").arg(frame.frameId));
                 return;
+            }
+            else
+            {
             }
             publishFrame(frame.payload, frame.frameId, true);
             return;

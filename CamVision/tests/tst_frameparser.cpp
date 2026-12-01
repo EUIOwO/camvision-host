@@ -6,6 +6,7 @@
 
 #include "frameparser.h"
 #include "camerasettings.h"
+#include "sequencetracker.h"
 
 Q_DECLARE_METATYPE(QList<QByteArray>)
 Q_DECLARE_METATYPE(SettingOutcome)
@@ -109,6 +110,13 @@ private slots:
     void rejectsCorruptedPayload();
     void rejectsCorruptedLength();
     void acceptsLegacyFrames();
+
+    void sequenceTracker_data();
+    void sequenceDoesNotRebaseOnNormalFlow();
+    void sequenceReportsLostFrames();
+    void sequenceDetectsDuplicate();
+    void sequenceRebasesOnRestart();
+    void sequenceResetRebuildsBaseline();
 };
 
 void TstFrameParser::parsesAnyChunking_data()
@@ -312,6 +320,67 @@ void TstFrameParser::acceptsLegacyFrames()
     QCOMPARE(payloads.size(), 1);
     QCOMPARE(payloads.first(), QByteArray("OLD"));
     QCOMPARE(parser.stats().legacyFrames, quint64(1));
+}
+
+void TstFrameParser::sequenceTracker_data()
+{
+    QTest::addColumn<int>("step");          // 第几步
+    QTest::addColumn<bool>("expectRebased");
+}
+
+void TstFrameParser::sequenceDoesNotRebaseOnNormalFlow()
+{
+    SequenceTracker t;
+    t.observe(1); t.observe(2); t.observe(3);
+
+    QCOMPARE(t.received(),   quint64(3));
+    QCOMPARE(t.gaps(),       quint64(0));
+    QCOMPARE(t.lostFrames(), quint64(0));
+    QCOMPARE(t.rebases(),    quint64(0));   // ← 抓出"每帧都 rebase"的 bug
+}
+
+void TstFrameParser::sequenceReportsLostFrames()
+{
+    SequenceTracker t;
+    t.observe(1); t.observe(2);
+    const SequenceEvent ev = t.observe(5);  // 缺 3、4
+
+    QVERIFY(ev.lost == 2);
+    QCOMPARE(t.gaps(),       quint64(1));
+    QCOMPARE(t.lostFrames(), quint64(2));
+}
+
+void TstFrameParser::sequenceDetectsDuplicate()
+{
+    SequenceTracker t;
+    t.observe(7);
+    const SequenceEvent ev = t.observe(7);
+
+    QVERIFY(ev.duplicate);
+    QCOMPARE(t.duplicates(), quint64(1));
+    QCOMPARE(t.lostFrames(), quint64(0));
+}
+
+void TstFrameParser::sequenceRebasesOnRestart()
+{
+    SequenceTracker t;
+    t.observe(5000);                        // 重启前
+    const SequenceEvent ev = t.observe(1);  // 设备重启，计数归零
+
+    QVERIFY(ev.rebased);
+    QCOMPARE(t.rebases(),    quint64(1));
+    QCOMPARE(t.lostFrames(), quint64(0));   // 重启不是丢帧
+}
+
+void TstFrameParser::sequenceResetRebuildsBaseline()
+{
+    SequenceTracker t;
+    t.observe(100); t.observe(101);
+    t.reset();
+
+    const SequenceEvent ev = t.observe(5000);   // 新基准，不应报缺口
+    QVERIFY(ev.isFirst);
+    QCOMPARE(t.gaps(), quint64(0));
 }
 
 QTEST_MAIN(TstFrameParser)

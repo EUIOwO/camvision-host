@@ -11,8 +11,10 @@ INCLUDEPATH += ..
 
 SOURCES += \
     tst_frameparser.cpp \
-    ../frameparser.cpp
+    ../frameparser.cpp \
+    ../sequencetracker.cpp
 
 HEADERS += \
     ../frameparser.h \
-    ../camerasettings.h
+    ../camerasettings.h \
+    ../sequencetracker.h

@@ -4,6 +4,7 @@
 #include "icamerasource.h"
 #include "fpscounter.h"
 #include "frameparser.h"
+#include "sequencetracker.h"
 
 #include <QSerialPort>
 #include <QTimer>
@@ -100,6 +101,8 @@ private:
 
     FpsCounter m_fpsCounter;
     DeactivateReason m_deactivateReason = DeactivateReason::Disconnect;
+
+    SequenceTracker m_frameSequence;
 };
 
 #endif // SERIALCAMERASOURCE_H

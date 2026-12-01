@@ -26,6 +26,7 @@ SOURCES += \
     logger.cpp \
     main.cpp \
     mainwindow.cpp \
+    sequencetracker.cpp \
     serialcamerasource.cpp \
     voiceplayer.cpp
 
@@ -38,6 +39,7 @@ HEADERS += \
     imageprocessor.h \
     logger.h \
     mainwindow.h \
+    sequencetracker.h \
     serialcamerasource.h \
     voiceplayer.h
 

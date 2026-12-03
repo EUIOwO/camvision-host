@@ -12,7 +12,6 @@ namespace
 
     const int kReconnectIntervalMs = 800;
     const int kMaxReconnectAttempts = 15;
-    const int kDeviceBootWaitMs = 4500;
     const int kReplyTimeoutMs = 5000;
 
     std::optional<SettingOutcome> outcomeFromWireStatus(quint8 status)
@@ -62,6 +61,9 @@ SerialCameraSource::SerialCameraSource(QObject *parent)
     m_settingsTimer->setSingleShot(true);
     m_settingsTimer->setInterval(3000);
 
+    m_probeTimer = new QTimer(this);
+    m_probeTimer->setInterval(300);
+
     connect(m_serialPort, &QSerialPort::readyRead, this, &SerialCameraSource::onSerialReadyRead);
     connect(m_serialPort, &QSerialPort::errorOccurred, this, &SerialCameraSource::onSerialError);
     connect(m_streamTimeoutTimer, &QTimer::timeout, this, &SerialCameraSource::onStreamTimeout);
@@ -74,6 +76,7 @@ SerialCameraSource::SerialCameraSource(QObject *parent)
         result.outcome = SettingOutcome::Timeout;
         result.reason = QStringLiteral("设备确认超时，设备实际参数尚未确认");
         finishSettings(result); });
+    connect(m_probeTimer, &QTimer::timeout, this, &SerialCameraSource::probeDevicesReady);
 }
 
 ICameraSource::SourceType SerialCameraSource::sourceType() const
@@ -281,7 +284,12 @@ bool SerialCameraSource::openPort(bool allowReconnect)
     resetFps();
     updateStatus(QString("已打开 %1，等待设备就绪...").arg(m_portName));
     setState(SourceState::Ready);
-    QTimer::singleShot(kDeviceBootWaitMs, this, &SerialCameraSource::sendPendingCommand);
+
+    m_awaitingReady = true;
+    m_readyProbe.clear();
+    m_probeAttempts = 0;
+    m_probeTimer->start();
+
     return true;
 }
 
@@ -296,7 +304,11 @@ void SerialCameraSource::closePort()
     m_streaming = false;
     m_waitingCapture = false;
     m_parser.reset();
+    m_streamRetryCount = 0;
     m_frameSequence.reset();
+    m_probeTimer->stop();
+    m_awaitingReady = false;
+    m_readyProbe.clear();
     resetFps();
 
     if (m_serialPort->isOpen())
@@ -321,6 +333,13 @@ void SerialCameraSource::captureFrame()
     m_manualStop = false;
     m_pendingCommand = kCaptureCommand;
 
+    //握手未完成：命令先挂起，PONG到达时sengPendingCommand()会自动发出
+    if(m_awaitingReady)
+    {
+        updateStatus(QString("等待 %1 就绪后抓拍...").arg(m_portName));
+        return;
+    }
+
     if (m_serialPort->isOpen() && m_serialPort->portName().compare(m_portName, Qt::CaseInsensitive) == 0)
     {
         sendPendingCommand();
@@ -334,6 +353,13 @@ void SerialCameraSource::startStream()
 {
     m_manualStop = false;
     m_pendingCommand = kStreamOnCommand;
+
+    //握手未完成：命令先挂起，PONG到达时sengPendingCommand()会自动发出
+    if(m_awaitingReady)
+    {
+        updateStatus(QString("等待 %1 就绪后启动视频流...").arg(m_portName));
+        return;
+    }
 
     if (m_reconnecting)
     {
@@ -568,7 +594,7 @@ void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 r
     }
 
     m_settingWireId = m_nextSettingWireId++;
-    if (m_settingWireId = 0)
+    if (m_settingWireId == 0)
     {
         m_settingWireId = m_nextSettingWireId++;
     }
@@ -578,12 +604,27 @@ void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 r
     m_requestSettings = settings;
     m_settingsPending = true;
 
-    const QByteArray command = "SETTINGS" +
-                               QByteArray::number(wireId) +
-                               " " +
-                               sizeName +
-                               (settings.verticalFlip ? "1" : "0") +
-                               (settings.horizontalFlip ? "1\n" : "0\n");
+    const QByteArray command = "SETTINGS" + QByteArray::number(wireId) + " " + sizeName + (settings.verticalFlip ? "1" : "0") + (settings.horizontalFlip ? "1\n" : "0\n");
+}
+
+void SerialCameraSource::probeDevicesReady()
+{
+    if(!m_serialPort->isOpen())
+    {
+        m_probeTimer->stop();
+        m_awaitingReady = false;
+        return;
+    }
+
+    if(m_probeAttempts++ >= 40)  //40 * 300ms = 12s
+    {
+        m_probeTimer->stop();
+        m_awaitingReady = false;
+        handleTerminalFailure(QString("%1 未响应 PING, 请确认识别为串口摄像头").arg(m_portName));
+        return;
+    }
+
+    m_serialPort->write("PING\n");
 }
 
 void SerialCameraSource::onSerialReadyRead()
@@ -591,6 +632,27 @@ void SerialCameraSource::onSerialReadyRead()
     const QByteArray data = m_serialPort->readAll();
     if (data.isEmpty())
     {
+        return;
+    }
+
+    //握手期：只找PONG,不喂解析器
+    if(m_awaitingReady)
+    {
+        m_readyProbe.append(data);
+        if(m_readyProbe.contains("PONG"))
+        {
+            m_awaitingReady = false;
+            m_probeTimer->stop();
+            m_probeAttempts = 0;
+            m_readyProbe.clear();
+            m_parser.reset();   //丢掉启动残留文本
+            updateStatus(QString("%1 已就绪").arg(m_portName));
+            sendPendingCommand();   //现在才发CAPTURE / STREAM_ON
+        }
+        else if(m_readyProbe.size() > 512)
+        {
+            m_readyProbe = m_readyProbe.right(64);
+        }
         return;
     }
 
@@ -672,6 +734,21 @@ void SerialCameraSource::onStreamTimeout()
 
     if (m_streaming)
     {
+        //一轮视频流最多原地重发两次
+        if(m_streamRetryCount < 2 && m_serialPort->isOpen())
+        {
+            m_streamRetryCount++;
+            Logger::instance().warning(QString("[串口相机] 视频流超时，第 %1 次重发 STREAM_ON").arg(m_streamRetryCount));
+
+            m_serialPort->write(kStreamOnCommand);
+
+            //心跳继续跑
+            m_keepAliveTimer->start();
+
+            m_streamTimeoutTimer->start(kReplyTimeoutMs);
+            return;
+        }
+
         m_pendingCommand = kStreamOnCommand;
         closePort();
         startReconnect("视频流超时，正在自动重连");
@@ -780,6 +857,7 @@ void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
             }
             m_busy = false;
             m_waitingCapture = false;
+            m_streamTimeoutTimer->stop();
             publishFrame(frame.payload, frame.frameId, false);
             return;
         
@@ -789,9 +867,7 @@ void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
                 Logger::instance().warning(QString("[串口相机] 空载荷视频帧 id=%1").arg(frame.frameId));
                 return;
             }
-            else
-            {
-            }
+            m_streamRetryCount = 0;
             publishFrame(frame.payload, frame.frameId, true);
             return;
         

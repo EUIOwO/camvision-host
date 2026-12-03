@@ -40,6 +40,8 @@ private slots:
     //校验整组参数并发送，写入成功不等于设备应用成功
     void applySettings(const CameraSettings &settings, quint64 requestId) override;
 
+    void probeDevicesReady(); //探测设备就绪状态
+
 private:
     bool openPort(bool allowReconnect);
     void closePort();
@@ -67,11 +69,14 @@ private:
     QSerialPort *m_serialPort = nullptr;
     FrameParser m_parser;
     QByteArray m_pendingCommand;
+    QByteArray m_readyProbe; //握手时期原始字节
+
     QTimer *m_streamTimeoutTimer = nullptr;
     QTimer *m_reconnectTimer = nullptr;
     QTimer *m_stopAckTimer = nullptr;
     QTimer *m_keepAliveTimer = nullptr;
     QTimer *m_settingsTimer = nullptr; //设置确认倒计时
+    QTimer *m_probeTimer = nullptr; //探测计时器
 
     bool m_busy = false; //抓拍忙碌状态
     bool m_streaming = false; //视频流状态
@@ -80,9 +85,11 @@ private:
     bool m_reconnecting = false; //重连
     bool m_deactivationPending = false; //等待停流确认
     bool m_settingsPending = false; //同一源只允许一个待确认设置，避免结果与请求错配
+    bool m_awaitingReady = false;
 
-
+    int m_probeAttempts = 0;
     int m_reconnectAttempts = 0;
+    int m_streamRetryCount = 0; //本轮视频流的原地重发次数
     quint32 m_nextStopRequestId = 1;
     quint32 m_pendingStopRequestId = 0;
 

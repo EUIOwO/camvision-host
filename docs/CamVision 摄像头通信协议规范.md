@@ -1,7 +1,7 @@
 # CamVision 摄像头通信协议规范
 
 **文档名称：** CamVision Camera Communication Protocol Specification  
-**协议版本：** V1.0  
+**协议版本：** V2.0（串口数据包新增 CRC16 校验）  
 **设备平台：** ESP32-S3 + OV2640  
 **上位机平台：** Qt / C++  
 **设备端通信方式：** UART Serial、WiFi HTTP  
@@ -80,15 +80,16 @@ Serial.begin(115200);
 
 ### 2.2.1 数据包结构
 
-所有串口二进制数据包均采用统一的包头格式。
+所有串口二进制数据包均采用统一的包头格式。V2 在 V1 的基础上，于 Payload 之后追加 2 Bytes 的 CRC16 校验字段（见 2.2.7）。
 
 | 字段 | 长度 | 数据类型 | 说明 |
 |---|---:|---|---|
-| Magic | 4 Bytes | Byte[4] | 固定协议标识 `CAM0` |
+| Magic | 4 Bytes | Byte[4] | 协议标识 + 版本：`CAM0`（V1）、`CAM1`（V2） |
 | Type | 1 Byte | uint8 | 数据包类型 |
 | ID | 4 Bytes | uint32 | 帧编号或请求编号 |
-| Length | 4 Bytes | uint32 | Payload 数据长度 |
+| Length | 4 Bytes | uint32 | Payload 数据长度（不含 CRC） |
 | Payload | N Bytes | Byte[N] | 实际数据载荷 |
+| CRC16 | 2 Bytes | uint16 | **仅 V2**：Payload 之后的尾部校验，小端 |
 
 固定包头长度：
 
@@ -99,28 +100,33 @@ Serial.begin(115200);
 完整数据包长度：
 
 ```text
-PacketLength = 13 + PayloadLength
+V1：PacketLength = 13 + PayloadLength
+V2：PacketLength = 13 + PayloadLength + 2
 ```
 
 ### 2.2.2 Magic 字段
 
-Magic 固定为 ASCII 字符串：
+Magic 由 3 字节固定前缀 `CAM` 加 1 字节版本号组成，第 4 个字节用于标识协议版本：
 
-```text
-CAM0
-```
+| Magic | 版本 | 十六进制 | 尾部校验 |
+|---|---|---|---|
+| `CAM0` | V1 | `43 41 4D 30` | 无 |
+| `CAM1` | V2 | `43 41 4D 31` | CRC16（2 Bytes） |
 
-对应十六进制：
+**版本判定规则**：上位机在字节流中定位到 `CAM` 后，读取第 4 个字节：
 
-```text
-43 41 4D 30
-```
+- `0`：按 V1 解析，包头 13 Bytes，无校验；
+- `1`：按 V2 解析，包头 13 Bytes + 尾部 2 Bytes CRC16；
+- 其他值：视为非法，丢弃 1 字节后重新查找 `CAM`。
 
 作用：
 
 - 标识一个有效的数据包起始位置。
 - 帮助上位机在连续串口字节流中定位数据包。
 - 用于串口数据解析过程中的重新同步。
+- 第 4 字节兼作版本位，使 V1/V2 可在同一链路上共存。
+
+注意：重新同步时只查找 3 字节前缀 `CAM`，**不能**直接匹配完整的 `CAM0`，否则 V1/V2 混跑时会漏掉其中一种。
 
 ### 2.2.3 Type 字段
 
@@ -147,19 +153,20 @@ ID 字段长度为 4 Bytes，采用无符号 32 位整数。
 | ControlAck | 控制命令请求编号 |
 | SettingsResult | 参数设置请求编号 |
 
-设备端通过：
+**图像帧编号规则**：
 
-```cpp
-uint32_t frameId = g_frameId++;
-```
+- 串口链路与 HTTP 链路各维护一个独立计数器（`g_serialFrameId` / `g_httpFrameId`），互不影响。
+- 同一链路内，Capture 与 Stream 共用一个计数器，因此两种帧的编号是连续递增的。
+- 计数器单调递增，`STREAM_ON` / `STREAM_OFF` 都不会重置它。
+- 设备掉电或复位后计数器从 0 重新开始，此时上位机会观察到一次“序号基准重建”，这是正常现象，不应统计为丢帧。
 
-产生图像帧编号。
+上位机靠这个连续性判断丢帧：相邻两帧编号之差大于 1 即为缺口；编号回退或大幅跳跃则判定为设备重启。
 
-控制命令响应则使用请求中的 requestId，以便上位机匹配请求与响应。
+控制命令响应（Type 3、Type 4）的 ID 是**请求编号**，与图像帧编号属于两个独立空间，不能混在一起做连续性统计。
 
 ### 2.2.5 Length 字段
 
-Length 表示 Payload 的实际字节数，不包含 13 Bytes 固定包头。
+Length 表示 Payload 的实际字节数，不包含 13 Bytes 固定包头，也**不包含 V2 末尾的 2 Bytes CRC16**。
 
 Length 字段采用小端字节序（Little Endian）。
 
@@ -184,6 +191,77 @@ Length 字段采用小端字节序（Little Endian）。
 | 1024 | 00 04 00 00 |
 
 上位机解析时必须按照小端格式还原整数。
+
+### 2.2.7 CRC16 校验字段（V2）
+
+V2 数据包在 Payload 之后追加 2 Bytes 校验字段，用于发现链路误码。
+
+| 项目 | 取值 |
+|---|---|
+| 算法 | CRC-16/CCITT-FALSE |
+| 多项式 Poly | `0x1021` |
+| 初始值 Init | `0xFFFF` |
+| 输入反射 RefIn | 否 |
+| 输出反射 RefOut | 否 |
+| 结果异或 XorOut | `0x0000` |
+| 标准检查值 | `crc16("123456789") == 0x29B1` |
+
+**覆盖范围**：从 Type 字段开始到 Payload 结束，共 `9 + PayloadLength` 字节。
+
+即**不包含 Magic（含版本字节）**，也**不包含 CRC 字段自身**。
+
+```text
+CRC 输入 = Type(1) + ID(4) + Length(4) + Payload(N) = 9 + N Bytes
+```
+
+**线上字节序**：CRC 结果按小端写入，低字节在前。
+
+```cpp
+const uint16_t crc = crc16Ccitt(input, 9 + payloadLength);
+const uint8_t trailer[2] = { uint8_t(crc & 0xFF), uint8_t(crc >> 8) };
+```
+
+**示例 1：Capture，ID = 0，Payload = `41 42 43 44`**
+
+```text
+43 41 4D 31             Magic = "CAM1"（V2）
+01                      Type = 1 Capture
+00 00 00 00             ID = 0
+04 00 00 00             Length = 4
+41 42 43 44             Payload
+38 59                   CRC16 = 0x5938（小端写入）
+```
+
+**示例 2：ControlAck，ID = 1，Payload 为空**
+
+```text
+43 41 4D 31             Magic = "CAM1"（V2）
+03                      Type = 3 ControlAck
+01 00 00 00             ID = 1
+00 00 00 00             Length = 0
+E5 72                   CRC16 = 0x72E5（小端写入）
+```
+
+**上位机处理规则**：
+
+1. 只对 `CAM1` 包做 CRC 校验；`CAM0` 包按 V1 直接接受，不做校验。
+2. 校验失败时**不能清空整个缓冲区**，应丢弃 1 字节后重新查找 `CAM`，以免错过紧随其后的有效帧。
+3. 校验失败次数必须计入统计（上位机 `FrameParserStats::crcErrors`），用于现场判断链路质量。
+4. `Length` 字段本身也在校验范围内，因此长度被篡改的情况同样能被发现。
+5. CRC 不覆盖 Magic，版本字节被干扰时无法通过 CRC 发现，只能靠第 4 字节的版本白名单拦截。
+
+**设备端计算顺序**：先拼出 `Type + ID + Length` 共 9 字节头部，再将 Payload 续算进同一个 CRC（增量计算），最后在 Payload 之后写出 2 字节小端 CRC。
+
+### 2.2.8 版本兼容规则
+
+| Magic | 版本 | 包头 | 尾部校验 |
+|---|---|---:|---|
+| `CAM0` | V1 | 13 Bytes | 无 |
+| `CAM1` | V2 | 13 Bytes | 2 Bytes CRC16 |
+
+- 两类数据包可以在同一条链路上共存，上位机按 Magic 第 4 字节区分。
+- 设备端升级期间，上位机**必须同时接受两种格式**；建议单独统计 V1 帧数量（上位机 `FrameParserStats::legacyFrames`），用于判断现场设备是否已全部升级。
+- 新设备默认发送 V2；只有在需要兼容旧上位机时才回退到 V1。
 
 ---
 
@@ -560,7 +638,11 @@ PING\n
 PONG\n
 ```
 
-注意：PING 的响应是普通文本，不是 CAM0 二进制数据包。
+注意：PING 的响应是普通文本，不是 `CAM0`/`CAM1` 二进制数据包。
+
+上位机推荐用法：打开串口后每 300 ms 发送一次 `PING`，收到 `PONG` 才算设备就绪，然后再发送 `CAPTURE` / `STREAM_ON`。
+
+原因是 `PONG` 只能由设备 `loop()` 中的串口命令轮询产生——收到它即可证明设备已完成初始化，此时发送的命令不会被启动流程吞掉。
 
 ## 3.4 CAPTURE 命令
 
@@ -914,14 +996,16 @@ static const uint32_t kStreamLeaseTimeoutMs = 3000;
 
 其主要职责：
 
-- 查找 Magic。
+- 查找 3 字节前缀 `CAM`，读取第 4 字节判定 V1（`CAM0`）/ V2（`CAM1`）。
 - 解析 Type。
 - 解析 ID。
 - 解析 Length。
 - 校验 Payload 长度。
+- **V2：校验末尾 2 Bytes CRC16（见 2.2.7），失败后丢 1 字节重新同步。**
 - 组装完整 CameraFrame。
 - 处理串口拆包和粘包。
 - 对无效数据进行重新同步。
+- 统计 `framesOk`、`crcErrors`、`resyncCount`、`droppedBytes`、`legacyFrames`。
 
 推荐枚举：
 
@@ -930,9 +1014,10 @@ enum class FrameType : quint8
 {
     Unknown        = 0,
     Capture        = 1,
-    Video          = 2,
-    Ack            = 3,
-    SettingsResult = 4
+    Stream         = 2,
+    ControlAck     = 3,
+    SettingsResult = 4,
+    Count          // 哨兵，用于表驱动校验
 };
 ```
 
@@ -947,11 +1032,11 @@ case FrameType::Capture:
     // 单张抓拍
     break;
 
-case FrameType::Video:
+case FrameType::Stream:
     // 视频流图像
     break;
 
-case FrameType::Ack:
+case FrameType::ControlAck:
     // 控制命令确认
     break;
 
@@ -1017,8 +1102,13 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 | 参数 | 当前值 | 说明 |
 |---|---:|---|
 | Serial Baud Rate | 115200 | 串口波特率 |
-| Magic | CAM0 | 串口包头标识 |
+| Magic (V1) | CAM0 | 无校验的旧格式 |
+| Magic (V2) | CAM1 | 带 CRC16 的当前格式 |
 | Header Size | 13 Bytes | 串口固定包头 |
+| CRC Algorithm | CRC-16/CCITT-FALSE | poly 0x1021 / init 0xFFFF / 不反射 / xorout 0 |
+| CRC 覆盖范围 | Type + ID + Length + Payload | 不含 Magic，不含 CRC 自身 |
+| CRC 字节序 | 小端 | 低字节在前 |
+| CRC 长度 | 2 Bytes | 仅 V2，追加在 Payload 之后 |
 | Type 1 | Capture | 单张抓拍 |
 | Type 2 | Stream | 连续视频流 |
 | Type 3 | ControlAck | 控制确认 |
@@ -1041,7 +1131,7 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 
 以下内容发生变化时，设备端和上位机必须同步修改：
 
-1. Magic 标识。
+1. Magic 标识及版本字节（`CAM0` / `CAM1`）。
 2. 数据包固定包头长度。
 3. Type 类型定义。
 4. ID 字段含义。
@@ -1049,6 +1139,8 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 6. Payload 格式。
 7. 摄像头参数设置请求和响应格式。
 8. HTTP Boundary 及分段 Header 格式。
+9. CRC16 的算法参数（poly / init / 反射 / xorout）。
+10. CRC16 的覆盖范围与字节序。
 
 ## 8.2 当前需要特别注意的事项
 
@@ -1064,6 +1156,10 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 | 8 | MJPEG Content-Length | 必须按当前分段长度提取 JPEG |
 | 9 | 串口拆包粘包 | 必须通过缓存解析完整数据包 |
 | 10 | HTTP 拆包粘包 | 必须通过缓存解析完整分段 |
+| 11 | 版本判定 | 必须按 Magic 第 4 字节区分 `CAM0` / `CAM1` |
+| 12 | CRC 校验范围 | 只校验 Type..Payload，不含 Magic |
+| 13 | CRC 失败处理 | 丢 1 字节重新同步，不能清空缓冲 |
+| 14 | 双版本共存 | V1 帧必须仍能正常解析并单独计数 |
 
 ## 8.3 版本维护建议
 
@@ -1083,6 +1179,7 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 | 版本 | 日期 | 修改内容 |
 |---|---|---|
 | V1.0 | 2026-11-22 | 根据当前 ESP32-S3 设备端代码整理串口及 HTTP 通信协议 |
+| V2.0 | 2026-12-03 | 串口包新增 CRC16（CRC-16/CCITT-FALSE）校验：Magic 版本位改为 `CAM0`/`CAM1`，新增 2.2.7、2.2.8 两节，补充帧号计数规则与 PING 就绪握手用法 |
 
 **文档结束**
 

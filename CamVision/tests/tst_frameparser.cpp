@@ -3,10 +3,12 @@
 #include <QList>
 #include <QtEndian>
 #include <optional>
+#include <QElapsedTimer>
 
 #include "frameparser.h"
 #include "camerasettings.h"
 #include "sequencetracker.h"
+#include "BoundedQueue.h"
 
 Q_DECLARE_METATYPE(QList<QByteArray>)
 Q_DECLARE_METATYPE(SettingOutcome)
@@ -117,6 +119,12 @@ private slots:
     void sequenceDetectsDuplicate();
     void sequenceRebasesOnRestart();
     void sequenceResetRebuildsBaseline();
+
+    void queueKeepsFifoOrder();
+    void queueDropsOldestWhenFull();
+    void queueTakeTimesOut();
+    void queueCloseDrainsRemaining();
+    void queueRejectsAfterClose();
 };
 
 void TstFrameParser::parsesAnyChunking_data()
@@ -381,6 +389,91 @@ void TstFrameParser::sequenceResetRebuildsBaseline()
     const SequenceEvent ev = t.observe(5000);   // 新基准，不应报缺口
     QVERIFY(ev.isFirst);
     QCOMPARE(t.gaps(), quint64(0));
+}
+
+void TstFrameParser::queueKeepsFifoOrder()
+{
+    BoundedQueue<int> queue(4);
+
+    QCOMPARE(queue.push(1), PushResult::Accepted);
+    QCOMPARE(queue.push(2), PushResult::Accepted);
+    QCOMPARE(queue.push(3), PushResult::Accepted);
+
+    QCOMPARE(queue.size(), 3);
+    QCOMPARE(queue.dropped(), quint64(0));
+
+    int value = 0;
+    QVERIFY(queue.take(value, 0));      // 0 = 不等待，有就取
+    QCOMPARE(value, 1);
+    QVERIFY(queue.take(value, 0));
+    QCOMPARE(value, 2);
+    QVERIFY(queue.take(value, 0));
+    QCOMPARE(value, 3);
+
+    QVERIFY(!queue.take(value, 10));    // 取完了
+}
+
+void TstFrameParser::queueDropsOldestWhenFull()
+{
+    BoundedQueue<int> queue(2);
+
+    QCOMPARE(queue.push(1), PushResult::Accepted);
+    QCOMPARE(queue.push(2), PushResult::Accepted);
+    QCOMPARE(queue.push(3), PushResult::DroppedOldest);
+    QCOMPARE(queue.push(4), PushResult::DroppedOldest);
+
+    // 容量 2，塞了 4 条，丢了最早的 2 条
+    QCOMPARE(queue.dropped(), quint64(2));
+    QCOMPARE(queue.size(), 2);
+
+    int value = 0;
+    QVERIFY(queue.take(value, 0));
+    QCOMPARE(value, 3);                 // 留下的必须是最新的两条
+    QVERIFY(queue.take(value, 0));
+    QCOMPARE(value, 4);
+}
+
+void TstFrameParser::queueTakeTimesOut()
+{
+    BoundedQueue<int> queue(2);
+    int value = 0;
+
+    QElapsedTimer timer;
+    timer.start();
+    QVERIFY(!queue.take(value, 50));    // 空队列：超时返回 false，而不是挂死
+    QVERIFY(timer.elapsed() >= 40);     // 确认它真的等过，不是立刻返回
+
+    queue.push(7);
+    QVERIFY(queue.take(value, 0));      // 有数据时不等
+    QCOMPARE(value, 7);
+}
+
+void TstFrameParser::queueCloseDrainsRemaining()
+{
+    BoundedQueue<int> queue(4);
+    queue.push(1);
+    queue.push(2);
+    queue.close();
+
+    QVERIFY(queue.isClosed());
+
+    int value = 0;
+    QVERIFY(queue.take(value, 0));      // 关闭后仍能把剩余元素取完（优雅退出）
+    QCOMPARE(value, 1);
+    QVERIFY(queue.take(value, 0));
+    QCOMPARE(value, 2);
+
+    QVERIFY(!queue.take(value, 10));    // 排空后立即失败，不会挂住
+}
+
+void TstFrameParser::queueRejectsAfterClose()
+{
+    BoundedQueue<int> queue(2);
+    QCOMPARE(queue.push(1), PushResult::Accepted);
+    queue.close();
+
+    QCOMPARE(queue.push(2), PushResult::Rejected);
+    QCOMPARE(queue.size(), 1);          // 拒收之后队列内容不能被改动
 }
 
 QTEST_MAIN(TstFrameParser)

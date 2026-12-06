@@ -6,6 +6,7 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 CONFIG += c++17
 CONFIG += compile_commands_json
+CONFIG += thread
 
 # The following define makes your compiler emit warnings if you use
 # any Qt feature that has been marked deprecated (the exact warnings
@@ -31,6 +32,7 @@ SOURCES += \
     voiceplayer.cpp
 
 HEADERS += \
+    BoundedQueue.h \
     camerasettings.h \
     fpscounter.h \
     frameparser.h \

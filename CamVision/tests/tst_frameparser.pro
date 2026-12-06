@@ -17,4 +17,5 @@ SOURCES += \
 HEADERS += \
     ../frameparser.h \
     ../camerasettings.h \
-    ../sequencetracker.h
+    ../sequencetracker.h \
+    ../boundedqueue.h

@@ -27,6 +27,10 @@ public:
     
     void deactivate(DeactivateReason reason) override;
 
+public slots:
+    //线程初始化入口，由主窗口在moveToThread之后通过线程的 started信号调用
+    void initInThread();
+
 private slots:
     void onSerialReadyRead();
     void onSerialError(QSerialPort::SerialPortError error);
@@ -41,6 +45,8 @@ private slots:
     void applySettings(const CameraSettings &settings, quint64 requestId) override;
 
     void probeDevicesReady(); //探测设备就绪状态
+
+
 
 private:
     bool openPort(bool allowReconnect);
@@ -64,7 +70,8 @@ private:
     //所有设置结束结果统一收尾，确保清理状态后再通知UI
     void finishSettings(const SettingResult &result);
 
-private:
+    bool m_initialized = false;
+
     QString m_portName;
     QSerialPort *m_serialPort = nullptr;
     FrameParser m_parser;
@@ -86,6 +93,7 @@ private:
     bool m_deactivationPending = false; //等待停流确认
     bool m_settingsPending = false; //同一源只允许一个待确认设置，避免结果与请求错配
     bool m_awaitingReady = false;
+    bool m_everConnected = false;   //是否曾经握手成功过
 
     int m_probeAttempts = 0;
     int m_reconnectAttempts = 0;
@@ -102,7 +110,7 @@ private:
     QString m_lastFailure;
     QString m_lastStatusText;
 
-    ///分开记录请求值和成功确认值，不把发送成功当作应用成功
+    //分开记录请求值和成功确认值，不把发送成功当作应用成功
     CameraSettings m_requestSettings; //请求值
     CameraSettings m_appliedSettings; //成功确认值
 

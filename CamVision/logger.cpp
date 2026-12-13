@@ -13,6 +13,7 @@ void Logger::log(Logger::Level level, const QString &message)
     const QString levelText = levelToString(level);
     const QString fullText = QString("[%1] [%2] %3").arg(timestamp, levelText, message);
 
+    // 控制台落地交给 Qt 日志系统，Logger 只负责格式化与通知 UI
     switch (level) {
     case DebugLevel:
         qDebug().noquote() << fullText;

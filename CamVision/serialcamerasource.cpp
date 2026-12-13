@@ -29,7 +29,7 @@ namespace
         }
         return std::nullopt; // 协议违约：未知状态码
     }
-    
+
     SettingResult makeResult(SettingOutcome outcome, const QString &reason)
     {
         SettingResult r;
@@ -42,41 +42,6 @@ namespace
 SerialCameraSource::SerialCameraSource(QObject *parent)
     : ICameraSource(parent)
 {
-    m_serialPort = new QSerialPort(this);
-
-    m_streamTimeoutTimer = new QTimer(this);
-    m_streamTimeoutTimer->setSingleShot(true);
-
-    m_reconnectTimer = new QTimer(this);
-    m_reconnectTimer->setInterval(kReconnectIntervalMs);
-
-    m_stopAckTimer = new QTimer(this);
-    m_stopAckTimer->setSingleShot(true);
-    m_stopAckTimer->setInterval(1500);
-
-    m_keepAliveTimer = new QTimer(this);
-    m_keepAliveTimer->setInterval(1000);
-
-    m_settingsTimer = new QTimer(this);
-    m_settingsTimer->setSingleShot(true);
-    m_settingsTimer->setInterval(3000);
-
-    m_probeTimer = new QTimer(this);
-    m_probeTimer->setInterval(300);
-
-    connect(m_serialPort, &QSerialPort::readyRead, this, &SerialCameraSource::onSerialReadyRead);
-    connect(m_serialPort, &QSerialPort::errorOccurred, this, &SerialCameraSource::onSerialError);
-    connect(m_streamTimeoutTimer, &QTimer::timeout, this, &SerialCameraSource::onStreamTimeout);
-    connect(m_reconnectTimer, &QTimer::timeout, this, &SerialCameraSource::onReconnectTimeout);
-    connect(m_stopAckTimer, &QTimer::timeout, this, &SerialCameraSource::onStopAckTimeout);
-    connect(m_keepAliveTimer, &QTimer::timeout, this, &SerialCameraSource::sendStreamKeepAlive);
-    connect(m_settingsTimer, &QTimer::timeout, this, [this]()
-            {
-        SettingResult result;
-        result.outcome = SettingOutcome::Timeout;
-        result.reason = QStringLiteral("设备确认超时，设备实际参数尚未确认");
-        finishSettings(result); });
-    connect(m_probeTimer, &QTimer::timeout, this, &SerialCameraSource::probeDevicesReady);
 }
 
 ICameraSource::SourceType SerialCameraSource::sourceType() const
@@ -91,7 +56,15 @@ QString SerialCameraSource::displayName() const
 
 void SerialCameraSource::setEndpoint(const QString &endpoint)
 {
-    m_portName = endpoint.trimmed();
+    const QString next = endpoint.trimmed();
+
+    // 换了端口，之前那个“连通过”的事实就不该再为这个端口背书
+    if (next.compare(m_portName, Qt::CaseInsensitive) != 0)
+    {
+        m_everConnected = false;
+    }
+
+    m_portName = next;
 }
 
 QString SerialCameraSource::endpoint() const
@@ -238,7 +211,7 @@ bool SerialCameraSource::openPort(bool allowReconnect)
 
     if (!portExists(m_portName))
     {
-        if (allowReconnect)
+        if (allowReconnect && m_everConnected)
         {
             startReconnect(QString("未发现 %1，等待设备重新枚举，可点断开取消").arg(m_portName));
             return false;
@@ -265,7 +238,7 @@ bool SerialCameraSource::openPort(bool allowReconnect)
             return false;
         }
 
-        if (allowReconnect && isReconnectableError(errorText))
+        if (allowReconnect && isReconnectableError(errorText) && m_everConnected)
         {
             startReconnect(QString("%1 打开超时，等待设备重新枚举...").arg(m_portName));
             return false;
@@ -333,8 +306,8 @@ void SerialCameraSource::captureFrame()
     m_manualStop = false;
     m_pendingCommand = kCaptureCommand;
 
-    //握手未完成：命令先挂起，PONG到达时sengPendingCommand()会自动发出
-    if(m_awaitingReady)
+    // 握手未完成：命令先挂起，PONG到达时sengPendingCommand()会自动发出
+    if (m_awaitingReady)
     {
         updateStatus(QString("等待 %1 就绪后抓拍...").arg(m_portName));
         return;
@@ -354,8 +327,8 @@ void SerialCameraSource::startStream()
     m_manualStop = false;
     m_pendingCommand = kStreamOnCommand;
 
-    //握手未完成：命令先挂起，PONG到达时sengPendingCommand()会自动发出
-    if(m_awaitingReady)
+    // 握手未完成：命令先挂起，PONG到达时sengPendingCommand()会自动发出
+    if (m_awaitingReady)
     {
         updateStatus(QString("等待 %1 就绪后启动视频流...").arg(m_portName));
         return;
@@ -435,6 +408,17 @@ void SerialCameraSource::finishDeactivation(bool confirmed)
 
 void SerialCameraSource::deactivate(DeactivateReason reason)
 {
+    // 没在推流就没什么可停的，直接走关闭流程，避免无谓的 ACK 等待和告警
+    // 契约：每次 deactivate() 调用都必须以一次 deactivationFinished() 结束，
+    // 无论是有活要干（等 ACK）还是无事可做（已空闲）。否则调用方会永久等待。
+    if (m_state != SourceState::Streaming && !m_deactivationPending)
+    {
+        m_deactivationPending = true;
+        m_deactivateReason = reason;
+        finishDeactivation(true);
+        return;
+    }
+
     // 停用已在等待ACK时，允许更高优先级的断开/退出原因覆盖停止视频
     if (m_deactivationPending)
     {
@@ -577,13 +561,13 @@ void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 r
     }
     else
     {
-        emit settingFinished(requestId, makeResult(SettingOutcome::Rejected,  QStringLiteral("不支持该分辨率")));
+        emit settingFinished(requestId, makeResult(SettingOutcome::Rejected, QStringLiteral("不支持该分辨率")));
         return;
     }
 
     if (!m_serialPort->isOpen())
     {
-        emit settingFinished(requestId, makeResult(SettingOutcome::TransportError,  QStringLiteral("串口未连接")));
+        emit settingFinished(requestId, makeResult(SettingOutcome::TransportError, QStringLiteral("串口未连接")));
         return;
     }
 
@@ -609,14 +593,14 @@ void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 r
 
 void SerialCameraSource::probeDevicesReady()
 {
-    if(!m_serialPort->isOpen())
+    if (!m_serialPort->isOpen())
     {
         m_probeTimer->stop();
         m_awaitingReady = false;
         return;
     }
 
-    if(m_probeAttempts++ >= 40)  //40 * 300ms = 12s
+    if (m_probeAttempts++ >= 40) // 40 * 300ms = 12s
     {
         m_probeTimer->stop();
         m_awaitingReady = false;
@@ -627,6 +611,51 @@ void SerialCameraSource::probeDevicesReady()
     m_serialPort->write("PING\n");
 }
 
+void SerialCameraSource::initInThread()
+{
+    if (m_initialized)
+    {
+        return;
+    }
+    m_initialized = true;
+
+    m_serialPort = new QSerialPort(this);
+
+    m_streamTimeoutTimer = new QTimer(this);
+    m_streamTimeoutTimer->setSingleShot(true);
+
+    m_reconnectTimer = new QTimer(this);
+    m_reconnectTimer->setInterval(kReconnectIntervalMs);
+
+    m_stopAckTimer = new QTimer(this);
+    m_stopAckTimer->setSingleShot(true);
+    m_stopAckTimer->setInterval(1500);
+
+    m_keepAliveTimer = new QTimer(this);
+    m_keepAliveTimer->setInterval(1000);
+
+    m_settingsTimer = new QTimer(this);
+    m_settingsTimer->setSingleShot(true);
+    m_settingsTimer->setInterval(3000);
+
+    m_probeTimer = new QTimer(this);
+    m_probeTimer->setInterval(300);
+
+    connect(m_serialPort, &QSerialPort::readyRead, this, &SerialCameraSource::onSerialReadyRead);
+    connect(m_serialPort, &QSerialPort::errorOccurred, this, &SerialCameraSource::onSerialError);
+    connect(m_streamTimeoutTimer, &QTimer::timeout, this, &SerialCameraSource::onStreamTimeout);
+    connect(m_reconnectTimer, &QTimer::timeout, this, &SerialCameraSource::onReconnectTimeout);
+    connect(m_stopAckTimer, &QTimer::timeout, this, &SerialCameraSource::onStopAckTimeout);
+    connect(m_keepAliveTimer, &QTimer::timeout, this, &SerialCameraSource::sendStreamKeepAlive);
+    connect(m_settingsTimer, &QTimer::timeout, this, [this]()
+            {
+        SettingResult result;
+        result.outcome = SettingOutcome::Timeout;
+        result.reason = QStringLiteral("设备确认超时，设备实际参数尚未确认");
+        finishSettings(result); });
+    connect(m_probeTimer, &QTimer::timeout, this, &SerialCameraSource::probeDevicesReady);
+}
+
 void SerialCameraSource::onSerialReadyRead()
 {
     const QByteArray data = m_serialPort->readAll();
@@ -635,21 +664,22 @@ void SerialCameraSource::onSerialReadyRead()
         return;
     }
 
-    //握手期：只找PONG,不喂解析器
-    if(m_awaitingReady)
+    // 握手期：只找PONG,不喂解析器
+    if (m_awaitingReady)
     {
         m_readyProbe.append(data);
-        if(m_readyProbe.contains("PONG"))
+        if (m_readyProbe.contains("PONG"))
         {
             m_awaitingReady = false;
+            m_everConnected = true;
             m_probeTimer->stop();
             m_probeAttempts = 0;
             m_readyProbe.clear();
-            m_parser.reset();   //丢掉启动残留文本
+            m_parser.reset(); // 丢掉启动残留文本
             updateStatus(QString("%1 已就绪").arg(m_portName));
-            sendPendingCommand();   //现在才发CAPTURE / STREAM_ON
+            sendPendingCommand(); // 现在才发CAPTURE / STREAM_ON
         }
-        else if(m_readyProbe.size() > 512)
+        else if (m_readyProbe.size() > 512)
         {
             m_readyProbe = m_readyProbe.right(64);
         }
@@ -663,7 +693,7 @@ void SerialCameraSource::onSerialReadyRead()
         m_streamTimeoutTimer->start(kReplyTimeoutMs);
     }
 
-    while(auto frame = m_parser.next())
+    while (auto frame = m_parser.next())
     {
         dispatchFrame(*frame);
     }
@@ -694,7 +724,7 @@ void SerialCameraSource::onSerialError(QSerialPort::SerialPortError error)
         return;
     }
 
-    if (isReconnectableError(errorText))
+    if (m_everConnected && isReconnectableError(errorText))
     {
         if (m_waitingCapture)
         {
@@ -734,15 +764,15 @@ void SerialCameraSource::onStreamTimeout()
 
     if (m_streaming)
     {
-        //一轮视频流最多原地重发两次
-        if(m_streamRetryCount < 2 && m_serialPort->isOpen())
+        // 一轮视频流最多原地重发两次
+        if (m_streamRetryCount < 2 && m_serialPort->isOpen())
         {
             m_streamRetryCount++;
             Logger::instance().warning(QString("[串口相机] 视频流超时，第 %1 次重发 STREAM_ON").arg(m_streamRetryCount));
 
             m_serialPort->write(kStreamOnCommand);
 
-            //心跳继续跑
+            // 心跳继续跑
             m_keepAliveTimer->start();
 
             m_streamTimeoutTimer->start(kReplyTimeoutMs);
@@ -815,6 +845,8 @@ void SerialCameraSource::publishFrame(const QByteArray &frameData, quint32 frame
 
     emit frameReady(image);
     emit fpsUpdated(m_fpsCounter.addFrame());
+
+    setState(streamingFrame ? SourceState::Streaming : SourceState::Ready);
     updateStatus(streamingFrame ? "Streaming" : "Online");
 
     Logger::instance().debug(QString("[串口相机] 收到%1帧 id=%2 bytes=%3").arg(streamingFrame ? "视频" : "抓拍").arg(frameId).arg(frameData.size()));
@@ -822,63 +854,64 @@ void SerialCameraSource::publishFrame(const QByteArray &frameData, quint32 frame
 
 void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
 {
-    if(frame.type == FrameType::Capture || frame.type == FrameType::Stream)
+    if (frame.type == FrameType::Capture || frame.type == FrameType::Stream)
     {
         const SequenceEvent ev = m_frameSequence.observe(frame.frameId);
-        if(ev.lost > 0)
+        if (ev.lost > 0)
         {
             Logger::instance().warning(QString("[串口相机] 丢帧 %1 （当前id=%2）").arg(ev.lost).arg(frame.frameId));
         }
-        if(ev.rebased)
+        if (ev.rebased)
         {
             Logger::instance().warning(QString("[串口相机] 序号基准重置（id=%1），设备可能重启").arg(frame.frameId));
         }
     }
 
-    switch(frame.type)
+    switch (frame.type)
     {
-        case FrameType :: ControlAck:
-            if(m_deactivationPending && frame.frameId == m_pendingStopRequestId)
-            {
-                Logger::instance().info(QString("[串口相机] 收到停流 ACK id=%1").arg(frame.frameId));
-                finishDeactivation(true);
-            }
-            else
-            {
-                Logger::instance().debug(QString("[串口相机] 忽略过期或非预期 ACK id = %1").arg(frame.frameId));
-            }
+    case FrameType::ControlAck:
+        if (m_deactivationPending && frame.frameId == m_pendingStopRequestId)
+        {
+            Logger::instance().info(QString("[串口相机] 收到停流 ACK id=%1").arg(frame.frameId));
+            finishDeactivation(true);
+        }
+        else
+        {
+            Logger::instance().debug(QString("[串口相机] 忽略过期或非预期 ACK id = %1").arg(frame.frameId));
+        }
+        return;
+
+    case FrameType::Capture:
+        if (frame.payload.isEmpty())
+        {
+            Logger::instance().warning(QString("[串口相机] 空载荷抓拍帧 id=%1").arg(frame.frameId));
             return;
-        
-        case FrameType::Capture:
-            if(frame.payload.isEmpty())
-            {
-                Logger::instance().warning(QString("[串口相机] 空载荷抓拍帧 id=%1").arg(frame.frameId));
-                return;
-            }
-            m_busy = false;
-            m_waitingCapture = false;
-            m_streamTimeoutTimer->stop();
-            publishFrame(frame.payload, frame.frameId, false);
+        }
+        m_busy = false;
+        m_waitingCapture = false;
+        m_streamTimeoutTimer->stop();
+        publishFrame(frame.payload, frame.frameId, false);
+        return;
+
+    case FrameType::Stream:
+        if (frame.payload.isEmpty())
+        {
+            Logger::instance().warning(QString("[串口相机] 空载荷视频帧 id=%1").arg(frame.frameId));
             return;
-        
-        case FrameType::Stream:
-            if(frame.payload.isEmpty())
-            {
-                Logger::instance().warning(QString("[串口相机] 空载荷视频帧 id=%1").arg(frame.frameId));
-                return;
-            }
-            m_streamRetryCount = 0;
-            publishFrame(frame.payload, frame.frameId, true);
-            return;
-        
-        case FrameType::SettingsResult:
-            //TODO:相机设置 finishSettings
-            Logger::instance().debug(QString("[串口相机] 收到设置结果 id = %1 byte = %2")
-            .arg(frame.frameId).arg(frame.payload.size()));
-            return;
-        
-        default:
-            Logger::instance().warning(QString("[串口相机] 未处理的帧类型 %1").arg(frameTypeName(frame.type)));
-            return;
+        }
+        m_streamRetryCount = 0;
+        publishFrame(frame.payload, frame.frameId, true);
+        return;
+
+    case FrameType::SettingsResult:
+        // TODO:相机设置 finishSettings
+        Logger::instance().debug(QString("[串口相机] 收到设置结果 id = %1 byte = %2")
+                                     .arg(frame.frameId)
+                                     .arg(frame.payload.size()));
+        return;
+
+    default:
+        Logger::instance().warning(QString("[串口相机] 未处理的帧类型 %1").arg(frameTypeName(frame.type)));
+        return;
     }
 }

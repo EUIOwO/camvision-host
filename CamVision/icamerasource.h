@@ -70,7 +70,7 @@ public slots:
         Q_UNUSED(settings);
         SettingResult r;
         r.outcome = SettingOutcome::NotSupported;
-        r.reason == QStringLiteral("当前相机源尚未支持相机设置");
+        r.reason = QStringLiteral("当前相机源尚未支持相机设置");
         emit settingFinished(requestId, r);
     }
 
@@ -98,8 +98,11 @@ protected:
         m_state = state;
         emit stateChanged(state);
     }
-private:
+protected:
     SourceState m_state = SourceState::Idle;
 };
+//注册跨线程队列要排队的类型
+Q_DECLARE_METATYPE(ICameraSource::DeactivateReason)
+Q_DECLARE_METATYPE(ICameraSource::SourceState)
 
 #endif // ICAMERASOURCE_H

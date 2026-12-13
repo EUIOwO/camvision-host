@@ -15,10 +15,9 @@
 #include <QFileDialog>
 #include <QCloseEvent>
 #include <QTimer>
+#include <QThread>
 
-MainWindow::MainWindow(QWidget *parent)
-    : QMainWindow(parent)
-    , ui(new Ui::MainWindow)
+MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
     setWindowTitle("CamVision");
@@ -30,21 +29,29 @@ MainWindow::MainWindow(QWidget *parent)
     ui->labelFps->setText("FPS:0.0");
     ui->labelResolution->setText("Resolution:--");
 
-    //ui->gridLayout->setRowStretch(1, 1);
+    // ui->gridLayout->setRowStretch(1, 1);
 
     setupLogDock();
 
-    m_serialSource = new SerialCameraSource(this);
+    m_serialThread = new QThread(this);
+    m_serialSource = new SerialCameraSource();
+    m_serialSource->moveToThread(m_serialThread);
+
+    connect(m_serialThread, &QThread::started, m_serialSource, &SerialCameraSource::initInThread);
+    connect(m_serialThread, &QThread::finished, m_serialSource, &QObject::deleteLater);
+
+    m_serialThread->start();
+
     m_httpSource = new HttpCameraSource(this);
 
-    connect(ui->comboSourceType, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &MainWindow::onSourceTypeChanged);
+    connect(ui->comboSourceType, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &MainWindow::onSourceTypeChanged);
 
     Logger *logger = &Logger::instance();
     connect(logger, &Logger::messageLogged, this, &MainWindow::appendLogMessage);
 
     onSourceTypeChanged(0);
-    m_currentSource->refreshEndpoints();
+    postToSource([](ICameraSource *s)
+                 { s->refreshEndpoints(); });
     setOfflineState();
 
     Logger::instance().info("客户端启动");
@@ -52,6 +59,12 @@ MainWindow::MainWindow(QWidget *parent)
 
 MainWindow::~MainWindow()
 {
+    if (m_serialThread)
+    {
+        m_serialThread->quit();
+        m_serialThread->wait(); // 线程等待避免对象在线程销毁后仍收到事件
+    }
+
     Logger::instance().info("客户端关闭");
     delete ui;
 }
@@ -60,28 +73,22 @@ void MainWindow::on_btnConnect_clicked()
 {
     Logger::instance().info("用户点击连接");
 
-    ui->btnConnect->setEnabled(false);
-    ui->btnDisconnect->setEnabled(true);
-    ui->btnCapture->setEnabled(false);
-    ui->btnStop->setEnabled(false);
-    ui->btnStart->setEnabled(false);
-
     ui->labelStatus->setText("Connecting...");
     ui->labelStatus->setStyleSheet("color:orange;");
 
-    m_currentSource->setEndpoint(ui->editIp->currentText());
-    m_currentSource->captureFrame();
+    const QString endPoint = ui->editIp->currentText(); // 在UI线程读
+    postToSource([endPoint](ICameraSource *s)
+                 {
+                     s->setEndpoint(endPoint); // 工作线程只用值
+                 });
+
+    postToSource([](ICameraSource *s)
+                 { s->captureFrame(); });
 }
 
 void MainWindow::on_btnDisconnect_clicked()
 {
     Logger::instance().info("用户点击断开");
-
-    ui->btnCapture->setEnabled(false);
-    ui->btnStop->setEnabled(false);
-    ui->btnStart->setEnabled(false);
-    ui->btnConnect->setEnabled(false);
-    ui->labelStatus->setText("Stopping...");
 
     m_currentImage = QImage();
     ui->labelImage->setPixmap(QPixmap());
@@ -97,33 +104,31 @@ void MainWindow::onFrameReady(const QImage &image)
     m_currentImage = image;
     updateResolutionLabel(image.size());
 
-    ui->labelImage->setPixmap(QPixmap::fromImage(image)
-                              .scaled(ui->labelImage->size(),
-                                      Qt::KeepAspectRatio,
-                                      Qt::SmoothTransformation));
+    ui->labelImage->setPixmap(QPixmap::fromImage(image).scaled(ui->labelImage->size(), 
+                                Qt::KeepAspectRatio, Qt::SmoothTransformation));
     ui->labelStatus->setText("Online");
     ui->labelStatus->setStyleSheet("color:green;");
-
-    ui->btnConnect->setEnabled(true);
-    ui->btnDisconnect->setEnabled(true);
-    ui->btnCapture->setEnabled(true);
-    ui->btnStop->setEnabled(true);
-    ui->btnStart->setEnabled(true);
 }
 
 void MainWindow::onConnectionFailed(const QString &reason)
 {
-    Logger::instance().error(QString("连接失败: %1").arg (reason));
+    Logger::instance().error(QString("连接失败: %1").arg(reason));
     setOfflineState();
 
-    if(reason.contains("占用") || reason.contains("拒绝访问")){
+    statusBar()->showMessage(QString("连接失败：%1").arg(reason), 5000);
+    ui->labelStatus->setText("Offline");
+    ui->labelStatus->setStyleSheet("color:red;");
+
+    if (reason.contains("占用") || reason.contains("拒绝访问"))
+    {
         QMessageBox::warning(this, "连接失败", reason);
         return;
     }
 
-    if(reason.contains("自动重连失败")||
-            reason.contains("打开串口失败") ||
-            reason.contains("未找到串口")){
+    if (reason.contains("自动重连失败") ||
+        reason.contains("打开串口失败") ||
+        reason.contains("未找到串口"))
+    {
         QMessageBox::warning(this, "连接失败", reason);
     }
 }
@@ -132,15 +137,14 @@ void MainWindow::setOfflineState()
 {
     ui->labelStatus->setText("Offline");
     ui->labelStatus->setStyleSheet("color:red;");
-    ui->btnConnect->setEnabled(true);
-    ui->btnDisconnect->setEnabled(false);
     ui->labelFps->setText("FPS:0.0");
 }
 
-//日志栏
+// 日志栏
 void MainWindow::setupLogDock()
 {
-    if(m_logDock){
+    if (m_logDock)
+    {
         m_logDock->show();
         return;
     }
@@ -157,22 +161,22 @@ void MainWindow::setupLogDock()
 
     addDockWidget(Qt::BottomDockWidgetArea, m_logDock);
 
-    connect(m_logDock, &QDockWidget::visibilityChanged, this, [this](bool visible){
-        ui->showLogs->setEnabled(!visible);
-    });
+    connect(m_logDock, &QDockWidget::visibilityChanged, this, [this](bool visible)
+            { ui->showLogs->setEnabled(!visible); });
 }
 
-//保存图片
+// 保存图片
 void MainWindow::on_btnCapture_clicked()
 {
     QDir dir;
 
-    if(!dir.exists("./Image"))
+    if (!dir.exists("./Image"))
     {
         dir.mkdir("./Image");
     }
 
-    if(m_currentImage.isNull()){
+    if (m_currentImage.isNull())
+    {
         Logger::instance().warning("保存图片失败:当前无图片显示");
         QMessageBox::warning(this, "保存失败", "当前无图片显示");
         return;
@@ -180,16 +184,17 @@ void MainWindow::on_btnCapture_clicked()
 
     QString fileName =
         QString("./Image/%1.jpg")
-        .arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"));
+            .arg(QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss"));
 
     bool ret = m_currentImage.save(fileName);
     QString filePath = QDir::toNativeSeparators(QFileInfo(fileName).absoluteFilePath());
 
-    if(ret)
+    if (ret)
     {
         Logger::instance().info(QString("图片保存成功: %1").arg(filePath));
-        QMessageBox::information(this, "提示",QString("图片已保存至：%1").arg(filePath));
-    }else
+        QMessageBox::information(this, "提示", QString("图片已保存至：%1").arg(filePath));
+    }
+    else
     {
         Logger::instance().error("图片保存失败");
         QMessageBox::warning(this, "提示", "图片保存失败");
@@ -199,12 +204,16 @@ void MainWindow::on_btnCapture_clicked()
 void MainWindow::on_btnStart_clicked()
 {
     Logger::instance().info("用户点击开始视频");
-    m_currentSource->setEndpoint(ui->editIp->currentText());
-    m_currentSource->startStream();
+    const QString endPoint = ui->editIp->currentText(); // 在UI线程读
+    postToSource([endPoint](ICameraSource *s)
+                 {
+                     s->setEndpoint(endPoint); // 工作线程只用值
+                 });
+    postToSource([](ICameraSource *s)
+                 { s->startStream(); });
 
     ui->btnStart->setEnabled(false);
     ui->btnStop->setEnabled(true);
-
 }
 
 void MainWindow::on_btnStop_clicked()
@@ -220,28 +229,33 @@ void MainWindow::on_btnStop_clicked()
 void MainWindow::on_btnRefreshPorts_clicked()
 {
     Logger::instance().debug("用户点击刷新串口");
-    m_currentSource->refreshEndpoints();
+    postToSource([](ICameraSource *s)
+                 { s->refreshEndpoints(); });
 }
 
 void MainWindow::bindSource(ICameraSource *source)
 {
-    if(m_currentSource == source){
+    if (m_currentSource == source)
+    {
         return;
     }
 
-    if(m_currentSource){
+    if (m_currentSource)
+    {
         disconnect(m_currentSource, nullptr, this, nullptr);
     }
 
     m_currentSource = source;
 
-    if(m_currentSource){
+    if (m_currentSource)
+    {
         connect(m_currentSource, &ICameraSource::frameReady, this, &MainWindow::onFrameReady);
         connect(m_currentSource, &ICameraSource::connectionFailed, this, &MainWindow::onConnectionFailed);
         connect(m_currentSource, &ICameraSource::endpointsChanged, this, &MainWindow::onEndpointsChanged);
         connect(m_currentSource, &ICameraSource::statusChanged, this, &MainWindow::onStatusChanged);
         connect(m_currentSource, &ICameraSource::fpsUpdated, this, &MainWindow::onFpsUpdated);
         connect(m_currentSource, &ICameraSource::deactivationFinished, this, &MainWindow::onSourceDeactivationFinished);
+        connect(m_currentSource, &ICameraSource::stateChanged, this, &MainWindow::onSourceStateChanged);
     }
 
     updateEndpointLabel();
@@ -249,7 +263,8 @@ void MainWindow::bindSource(ICameraSource *source)
 
 void MainWindow::updateEndpointLabel()
 {
-    if(!m_currentSource){
+    if (!m_currentSource)
+    {
         return;
     }
 
@@ -259,8 +274,9 @@ void MainWindow::updateEndpointLabel()
 
     ui->editIp->blockSignals(true);
     ui->editIp->clear();
-    const QString current = m_currentSource->endpoint();
-    if(!current.isEmpty()){
+    const QString current = m_currentSource->endpoint(); // 跨线程读m_portName
+    if (!current.isEmpty())
+    {
         ui->editIp->addItem(current);
         ui->editIp->setCurrentText(current);
     }
@@ -269,14 +285,14 @@ void MainWindow::updateEndpointLabel()
 
 void MainWindow::onSourceTypeChanged(int index)
 {
-    ICameraSource *target = (index == 1) ? static_cast<ICameraSource*>(m_httpSource)
-                                         : static_cast<ICameraSource*>(m_serialSource);
-    if(m_currentSource == target)
+    ICameraSource *target = (index == 1) ? static_cast<ICameraSource *>(m_httpSource)
+                                         : static_cast<ICameraSource *>(m_serialSource);
+    if (m_currentSource == target)
     {
         return;
     }
 
-    if(m_currentSource)
+    if (m_currentSource)
     {
         m_pendingSourceTarget = target;
         ui->comboSourceType->setEnabled(false);
@@ -286,13 +302,15 @@ void MainWindow::onSourceTypeChanged(int index)
     }
 
     bindSource(target);
-    m_currentSource->refreshEndpoints();
+    postToSource([](ICameraSource *s)
+                 { s->refreshEndpoints(); });
     Logger::instance().info(QString("切换链路：%1").arg(m_currentSource->displayName()));
 }
 
 void MainWindow::onEndpointsChanged(const QStringList &ports)
 {
-    if(!m_currentSource){
+    if (!m_currentSource)
+    {
         return;
     }
 
@@ -301,17 +319,22 @@ void MainWindow::onEndpointsChanged(const QStringList &ports)
     ui->editIp->blockSignals(true);
     ui->editIp->clear();
 
-    for(const QString &port : ports){
+    for (const QString &port : ports)
+    {
         ui->editIp->addItem(port);
     }
 
-    if(!currentText.isEmpty() && ui->editIp->findText(currentText) < 0){
+    if (!currentText.isEmpty() && ui->editIp->findText(currentText) < 0)
+    {
         ui->editIp->addItem(currentText);
     }
 
-    if(!currentText.isEmpty()){
+    if (!currentText.isEmpty())
+    {
         ui->editIp->setCurrentText(currentText);
-    }else if(!ports.isEmpty()){
+    }
+    else if (!ports.isEmpty())
+    {
         ui->editIp->setCurrentIndex(0);
     }
 
@@ -323,7 +346,8 @@ void MainWindow::onStatusChanged(const QString &text)
     ui->labelStatus->setText(text);
     statusBar()->showMessage(text, 3000);
 
-    if (text == "Online" || text == "Streaming") {
+    if (text == "Online" || text == "Streaming")
+    {
         ui->labelStatus->setStyleSheet("color:green;");
         return;
     }
@@ -332,7 +356,8 @@ void MainWindow::onStatusChanged(const QString &text)
         text.contains("Connecting") ||
         text.contains("重连") ||
         text.contains("抓取") ||
-        text.contains("启动")) {
+        text.contains("启动"))
+    {
         ui->labelStatus->setStyleSheet("color:orange;");
         return;
     }
@@ -347,20 +372,23 @@ void MainWindow::onFpsUpdated(double fps)
 
 void MainWindow::onSourceDeactivationFinished(ICameraSource::DeactivateReason reason, bool confirmed)
 {
-    if(!confirmed)
+    m_closePending = false; //复位待关闭标志
+
+    if (!confirmed)
     {
         Logger::instance().warning("停流未收到设备确认，设备端会在心跳租约超时后停止");
     }
 
-    if(reason == ICameraSource::DeactivateReason::SwitchSource)
+    if (reason == ICameraSource::DeactivateReason::SwitchSource)
     {
         ICameraSource *target = m_pendingSourceTarget;
         m_pendingSourceTarget = nullptr;
 
-        if(target)
+        if (target)
         {
             bindSource(target);
-            m_currentSource->refreshEndpoints();
+            postToSource([](ICameraSource *s)
+                         { s->refreshEndpoints(); });
             Logger::instance().info(QString("切换链路：%1").arg(m_currentSource->displayName()));
         }
 
@@ -378,57 +406,100 @@ void MainWindow::onSourceDeactivationFinished(ICameraSource::DeactivateReason re
         return;
     }
 
-    if(reason == ICameraSource::DeactivateReason::StopStreaming)
+    if (reason == ICameraSource::DeactivateReason::StopStreaming)
     {
         ui->btnStart->setEnabled(true);
         ui->btnStop->setEnabled(false);
         return;
     }
 
-    if(reason == ICameraSource::DeactivateReason::AppShutdown)
+    if (reason == ICameraSource::DeactivateReason::AppShutdown)
     {
         m_allowClose = true;
-        QTimer::singleShot(0, this, [this](){
-            close();
-        });
+        QTimer::singleShot(0, this, [this]()
+                           { close(); });
     }
+}
+
+void MainWindow::onSourceStateChanged(ICameraSource::SourceState state)
+{
+    applyUiState(state);
 }
 
 void MainWindow::appendLogMessage(const QString &timestamp, const QString &levelText, const QString &message)
 {
-    if(!m_logView){
+    if (!m_logView)
+    {
         return;
     }
 
     const QString line = QString("[%1] [%2] %3").arg(timestamp, levelText, message);
     m_logView->appendPlainText(line);
 
-    if(levelText == "WARNING" || levelText == "ERROR"){
+    if (levelText == "WARNING" || levelText == "ERROR")
+    {
         statusBar()->showMessage(message, 5000);
     }
-
 }
 
 void MainWindow::updateResolutionLabel(const QSize &size)
 {
-    if(!size.isValid()){
+    if (!size.isValid())
+    {
         ui->labelResolution->setText("Resolution:--");
         return;
     }
 
     ui->labelResolution->setText(
-                QString("Resolution:%1x%2").arg(size.width()).arg(size.height()));
+        QString("Resolution:%1x%2").arg(size.width()).arg(size.height()));
 }
 
 void MainWindow::deactivateCurrentSource(ICameraSource::DeactivateReason reason)
 {
-    if(!m_currentSource)
+    if (!m_currentSource)
     {
         return;
     }
 
-    //所有相机停用动作的唯一出口，UI不再会自己组合 stopStream/stop
-    m_currentSource->deactivate(reason);
+    // 所有相机停用动作的唯一出口，UI不再会自己组合 stopStream/stop
+    postToSource([reason](ICameraSource *s)
+                 { s->deactivate(reason); });
+}
+
+// 把所有按钮可用性集中到一处
+void MainWindow::applyUiState(ICameraSource::SourceState state)
+{
+    const bool idle = (state == ICameraSource::SourceState::Idle);
+    const bool connecting = (state == ICameraSource::SourceState::Connecting);
+    const bool ready = (state == ICameraSource::SourceState::Ready);
+    const bool streaming = (state == ICameraSource::SourceState::Streaming);
+    const bool stopping = (state == ICameraSource::SourceState::Stopping);
+
+    //只要不再“正在干活”状态，就必须能再次发起连接
+    ui->btnConnect->setEnabled(idle || ready || streaming || stopping);
+    ui->btnDisconnect->setEnabled(connecting || ready || streaming || stopping);
+
+    ui->btnCapture->setEnabled(ready || streaming);
+    ui->btnStart->setEnabled(ready);
+    ui->btnStop->setEnabled(streaming);
+
+    if (idle)
+    {
+        ui->labelStatus->setText("Offline");
+        ui->labelStatus->setStyleSheet("color:red;");
+    }
+}
+
+void MainWindow::postToSource(const std::function<void(ICameraSource *)> &fn)
+{
+    ICameraSource *source = m_currentSource;
+    if (!source)
+    {
+        return;
+    }
+
+    QMetaObject::invokeMethod(source, [source, fn]()
+                              { fn(source); }, Qt::QueuedConnection);
 }
 
 void MainWindow::on_showLogs_clicked()
@@ -438,7 +509,7 @@ void MainWindow::on_showLogs_clicked()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if(m_allowClose)
+    if (m_allowClose)
     {
         event->accept();
         return;
@@ -446,19 +517,27 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
     event->ignore();
 
-    if(m_closePending)
+    if (m_closePending)
     {
-       return;
+        return;
     }
 
     m_closePending = true;
 
-    if(!m_currentSource)
+    QTimer::singleShot(3000, this, [this](){
+        if(!m_allowClose)
+        {
+            Logger::instance().warning("停用超时，强制关闭窗口");
+            m_allowClose = true;
+            close();
+        }
+    });
+
+    if (!m_currentSource)
     {
         m_allowClose = true;
-        QTimer::singleShot(0, this, [this](){
-            close();
-        });
+        QTimer::singleShot(0, this, [this]()
+                           { close(); });
         return;
     }
     deactivateCurrentSource(ICameraSource::DeactivateReason::AppShutdown);

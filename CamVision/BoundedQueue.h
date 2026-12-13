@@ -5,6 +5,8 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QWaitCondition>
+#include <QElapsedTimer>
+#include <QtGlobal>
 #include <utility>
 
 //push 的结果：调用方必须区分“收下了”和“丢了旧的”，否则丢帧就是静默的
@@ -25,17 +27,22 @@ public:
     
     PushResult push(T value);
 
-    //取出一条；超时或队列已关闭且已排空时返回false;s
+    // 取出数据
+    // timeoutMs < 0：一直等待
+    // timeoutMs = 0：不等待，立即尝试
+    // timeoutMs > 0：最多等待指定毫秒
     bool take(T &out, int timeoutMs);
 
     //关闭后不再接收新的push，但已有元素仍可被取完
     void close();
 
+    //查询接口
     int size() const;
     int capacity() const;
     quint64 dropped() const;
     bool isClosed() const;
 
+    //禁止拷贝
     BoundedQueue(const BoundedQueue &) = delete;
     BoundedQueue &operator=(const BoundedQueue &) = delete;
 
@@ -81,17 +88,41 @@ template <typename T>
 bool BoundedQueue<T>::take(T &out, int timeoutMs)
 {
     QMutexLocker loker(&m_mutex);
-    if(m_items.isEmpty() && !m_closed)
+
+    //不限时等待
+    if(timeoutMs < 0)
     {
-        m_notEmpty.wait(&m_mutex, static_cast<unsigned long>(timeoutMs));
+        while(m_items.isEmpty() && !m_closed)
+        {
+            m_notEmpty.wait(&m_mutex);
+        }
+
+    }
+    else
+    {
+        QElapsedTimer timer;
+        timer.start();
+        while(m_items.isEmpty() && !m_closed)
+        {
+            const qint64 remaining = static_cast<qint64>(timeoutMs) - timer.elapsed();
+
+            if(remaining <= 0)
+            {
+                break;
+            }
+
+            m_notEmpty.wait(&m_mutex, static_cast<unsigned long>(remaining));
+        }
     }
 
+    //超时，或者队列已关闭且已排空
     if(m_items.isEmpty())
     {
         return false;
     }
 
-    out = m_items.dequeue();
+    //取出队首元素
+    out = std::move(m_items.dequeue());
     return true;
 }
 

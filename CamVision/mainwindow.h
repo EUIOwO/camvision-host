@@ -13,6 +13,7 @@ class QDockWidget;
 class SerialCameraSource;
 class HttpCameraSource;
 class QCloseEvent;
+class QThread;
 
 class MainWindow : public QMainWindow
 {
@@ -38,6 +39,7 @@ private slots:
     void onStatusChanged(const QString &text);
     void onFpsUpdated(double fps);
     void onSourceDeactivationFinished(ICameraSource::DeactivateReason reason, bool confirmed);
+    void onSourceStateChanged(ICameraSource::SourceState state);
 
     void appendLogMessage(const QString &timestamp, const QString &levelText, const QString &message);
 
@@ -48,10 +50,14 @@ protected:
 
 private:
     Ui::MainWindow *ui;
+    QImage m_currentImage;
     SerialCameraSource *m_serialSource = nullptr;
     HttpCameraSource *m_httpSource = nullptr;
     ICameraSource *m_currentSource = nullptr;
     ICameraSource *m_pendingSourceTarget = nullptr;
+    QDockWidget *m_logDock = nullptr;
+    QPlainTextEdit *m_logView = nullptr;
+    QThread *m_serialThread = nullptr;
 
     void bindSource(ICameraSource *source);
     void updateEndpointLabel();
@@ -59,13 +65,16 @@ private:
     void setupLogDock();
     void updateResolutionLabel(const QSize &size);
     void deactivateCurrentSource(ICameraSource::DeactivateReason reason);
+    void applyUiState(ICameraSource::SourceState state);
+
+    //把一次源操作投递到源所在线程执行，UI线程不负责工作线程对象
+    void postToSource(const std::function<void(ICameraSource *)> &fn);
 
     bool m_closePending = false;
     bool m_allowClose = false;
 
-    QImage m_currentImage;
-    QDockWidget *m_logDock = nullptr;
-    QPlainTextEdit *m_logView = nullptr;
+
+
 
 
 };

@@ -3,7 +3,9 @@
 
 #include <QMainWindow>
 #include <QPlainTextEdit>
+#include <QSignalBlocker>
 #include "icamerasource.h"
+#include "camerasettings.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -42,9 +44,10 @@ private slots:
     void onSourceStateChanged(ICameraSource::SourceState state);
 
     void appendLogMessage(const QString &timestamp, const QString &levelText, const QString &message);
+    void requestSettings();
+    void onSettingFinished(quint64 requestId, const SettingResult &result);
 
     void on_showLogs_clicked();
-
 protected:
     void closeEvent(QCloseEvent *event) override;
 
@@ -66,15 +69,15 @@ private:
     void updateResolutionLabel(const QSize &size);
     void deactivateCurrentSource(ICameraSource::DeactivateReason reason);
     void applyUiState(ICameraSource::SourceState state);
+    void syncSettingControls(const CameraSettings &settings);   //回填控件
 
     //把一次源操作投递到源所在线程执行，UI线程不负责工作线程对象
     void postToSource(const std::function<void(ICameraSource *)> &fn);
 
     bool m_closePending = false;
     bool m_allowClose = false;
-
-
-
+    CameraSettings m_appliedSettings;   //最近一次设备确认值
+    quint64 m_settingRequestId = 0; //每次请求一个新Id,用来识别迟到的回复
 
 
 };

@@ -16,6 +16,7 @@ qrc_*.cpp
 ui_*.h
 *.moc
 
+
 # IDE
 .vscode/
 .trae/
@@ -24,3 +25,8 @@ ui_*.h
 ~$*
 *.log
 Image/
+
+#开发记录文件
+*.md
+*.xml
+*.xlsx

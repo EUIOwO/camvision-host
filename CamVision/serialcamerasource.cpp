@@ -150,6 +150,11 @@ void SerialCameraSource::finishSettings(const SettingResult &result)
         m_appliedSettings = result.actual;
     }
 
+    Logger::instance().info(QString("[设置] 完成 requestId=%1 outcome=%2 %3")
+                                .arg(requestId)
+                                .arg(static_cast<int>(result.outcome))
+                                .arg(result.reason));
+                                
     emit settingFinished(requestId, result);
 }
 
@@ -546,6 +551,26 @@ void SerialCameraSource::sendStreamKeepAlive()
 /// </summary>
 void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 requestId)
 {
+    //统一处理设置拒绝原因
+    const auto reject = [this, requestId](SettingOutcome outcome, const QString &reason)
+    {
+        const QString text = QString("[设置] 拒绝 requestId=%1: %2(outcome=%3)")
+        .arg(requestId)
+        .arg(reason)
+        .arg(static_cast<int>(outcome));
+
+        if(outcome == SettingOutcome::Busy)
+        {
+            Logger::instance().info(text);
+        }
+        else
+        {
+            Logger::instance().warning(text);
+        }
+        emit settingFinished(requestId, makeResult(outcome, reason));
+    };
+
+    
     QByteArray sizeName;
     if (settings.resolution == QSize(160, 120))
     {
@@ -561,19 +586,19 @@ void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 r
     }
     else
     {
-        emit settingFinished(requestId, makeResult(SettingOutcome::Rejected, QStringLiteral("不支持该分辨率")));
+        reject(SettingOutcome::Rejected, QStringLiteral("不支持该分辨率"));
         return;
     }
 
     if (!m_serialPort->isOpen())
     {
-        emit settingFinished(requestId, makeResult(SettingOutcome::TransportError, QStringLiteral("串口未连接")));
+        reject(SettingOutcome::TransportError, QStringLiteral("串口未连接"));
         return;
     }
 
     if (m_reconnecting || m_deactivationPending || !m_pendingCommand.isEmpty() || m_settingsPending)
     {
-        emit settingFinished(requestId, makeResult(SettingOutcome::Busy, QStringLiteral("正在处理其他请求，请稍后重试")));
+        reject(SettingOutcome::Busy, QStringLiteral("正在处理其他请求，请稍后重试"));
         return;
     }
 
@@ -588,7 +613,40 @@ void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 r
     m_requestSettings = settings;
     m_settingsPending = true;
 
-    const QByteArray command = "SETTINGS" + QByteArray::number(wireId) + " " + sizeName + (settings.verticalFlip ? "1" : "0") + (settings.horizontalFlip ? "1\n" : "0\n");
+    QByteArray command = "SETTINGS ";
+    // 避免出现隐式转换
+    command += QByteArray::number(wireId);
+    command += ' ';
+    command += sizeName;
+    command += ' ';
+    command += (settings.verticalFlip ? '1' : '0');
+    command += ' ';
+    command += (settings.horizontalFlip ? '1' : '0');
+    command += '\n';
+
+    Logger::instance().debug(QString("[串口相机] 发送设置 id=%1 %2 v=%3 h=%4")
+                                 .arg(wireId)
+                                 .arg(QString::fromLatin1(sizeName))
+                                 .arg(settings.verticalFlip ? 1 : 0)
+                                 .arg(settings.horizontalFlip ? 1 : 0));
+
+    if (m_serialPort->write(command) != command.size())
+    {
+        SettingResult result;
+        result.outcome = SettingOutcome::TransportError;
+        result.reason = QStringLiteral("设置命令写入不完整");
+        finishSettings(result);
+        return;
+    }
+    m_serialPort->flush();
+    Logger::instance().debug(QString("[设置] 发送 requestId=%1 wireId=%2 %3 v=%4 h=%5")
+                                 .arg(requestId)
+                                 .arg(wireId)
+                                 .arg(QString::fromLatin1(sizeName))
+                                 .arg(settings.verticalFlip ? 1 : 0)
+                                 .arg(settings.horizontalFlip ? 1 : 0));
+
+    m_settingsTimer->start(); // 3秒内接收不到结果则超时
 }
 
 void SerialCameraSource::probeDevicesReady()
@@ -904,14 +962,65 @@ void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
         return;
 
     case FrameType::SettingsResult:
-        // TODO:相机设置 finishSettings
-        Logger::instance().debug(QString("[串口相机] 收到设置结果 id = %1 byte = %2")
-                                     .arg(frame.frameId)
-                                     .arg(frame.payload.size()));
-        return;
+    {
+        const QByteArray &payload = frame.payload;
+        if (payload.size() < 4)
+        {
+            Logger::instance().warning(QString("[串口相机] 设置结果载荷异常 size=%1").arg(payload.size()));
+            return;
+        }
 
-    default:
-        Logger::instance().warning(QString("[串口相机] 未处理的帧类型 %1").arg(frameTypeName(frame.type)));
+        // 只接受当前那次请求的回复，已超时的请求一律丢弃
+        if (!m_settingsPending || frame.frameId != m_settingWireId)
+        {
+            Logger::instance().debug(QString("[串口相机] 忽略过期设置结果 id=%1").arg(frame.frameId));
+            return;
+        }
+
+        const quint8 status = static_cast<quint8>(payload.at(0));
+
+        SettingResult result;
+        switch (status)
+        {
+        // 设备已应用
+        case 0:
+            result.outcome = SettingOutcome::Applied;
+            {
+                const quint8 sizeCode = static_cast<quint8>(payload.at(1));
+                result.actual.resolution = sizeCode == 0 ? QSize(160, 120) : sizeCode == 1 ? QSize(320, 240)
+                                                                         : sizeCode == 2   ? QSize(640, 480)
+                                                                                           : m_requestSettings.resolution;
+            }
+            result.actual.verticalFlip = payload.at(2) == 1;
+            result.actual.horizontalFlip = payload.at(3) == 1;
+            result.reason = QStringLiteral("设置已生效");
+            break;
+        case 1:
+            result.outcome = SettingOutcome::Rejected;
+            result.reason = QStringLiteral("设备拒绝：参数非法或不支持该分辨率");
+            break;
+        case 2:
+            result.outcome = SettingOutcome::Busy;
+            result.reason = QStringLiteral("设备正在通过 HTTP 推流，暂时不能改画面");
+            break;
+
+        case 3:
+            result.outcome = SettingOutcome::Rejected;
+            result.reason = QStringLiteral("设备应用失败，已回滚到原参数");
+            break;
+
+        default:
+            result.outcome = SettingOutcome::Rejected;
+            result.reason = QStringLiteral("设备返回未知结果码 %1").arg(status);
+            break;
+        }
+        Logger::instance().info(QString("[串口相机] 设置回包 wireId=%1 status=%2").arg(frame.frameId).arg(status));
+        finishSettings(result);
+        return;
+    }
+    case FrameType::Unknown:
+    case FrameType::Count:
+        Logger::instance().warning(QString("[串口相机] 收到非法帧类型 %1").arg(static_cast<int>(frame.type)));
         return;
     }
 }

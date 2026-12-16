@@ -170,6 +170,7 @@ void SerialCameraSource::startReconnect(const QString &statusText)
         m_reconnecting = true;
         m_reconnectAttempts = 0;
         m_reconnectTimer->start();
+        setState(SourceState::Connecting);
     }
     updateStatus(statusText);
 }
@@ -192,6 +193,7 @@ void SerialCameraSource::handleTerminalFailure(const QString &reason)
     stopReconnect();
     closePort();
     updateStatus("offline");
+    setState(SourceState::Idle);//失败必须落回Idle
     emit connectionFailed(reason);
 }
 
@@ -261,7 +263,7 @@ bool SerialCameraSource::openPort(bool allowReconnect)
     stopReconnect();
     resetFps();
     updateStatus(QString("已打开 %1，等待设备就绪...").arg(m_portName));
-    setState(SourceState::Ready);
+    setState(SourceState::Connecting);
 
     m_awaitingReady = true;
     m_readyProbe.clear();
@@ -735,6 +737,7 @@ void SerialCameraSource::onSerialReadyRead()
             m_readyProbe.clear();
             m_parser.reset(); // 丢掉启动残留文本
             updateStatus(QString("%1 已就绪").arg(m_portName));
+            setState(SourceState::Ready);//握手成功才代表可以发送命令了
             sendPendingCommand(); // 现在才发CAPTURE / STREAM_ON
         }
         else if (m_readyProbe.size() > 512)

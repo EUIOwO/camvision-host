@@ -265,6 +265,7 @@ void MainWindow::bindSource(ICameraSource *source)
     }
 
     updateEndpointLabel();
+    applyUiState(ICameraSource::SourceState::Idle);
 }
 
 void MainWindow::updateEndpointLabel()

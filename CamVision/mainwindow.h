@@ -79,11 +79,15 @@ private:
 
     void showFrame(const QImage &image);
 
+    void loadUiSettings();//加载UI设置
+    void saveUiSettings();//保存UI设置
+
     //把一次源操作投递到源所在线程执行，UI线程不负责工作线程对象
     void postToSource(const std::function<void(ICameraSource *)> &fn);
 
     bool m_closePending = false;
     bool m_allowClose = false;
+    bool m_autoApplyPending = false;//连接成功后，等设备Ready时把保存的参数下发一次
     CameraSettings m_appliedSettings;   //最近一次设备确认值
     quint64 m_settingRequestId = 0; //每次请求一个新Id,用来识别迟到的回复
 

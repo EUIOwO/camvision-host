@@ -68,19 +68,19 @@
     <Cell><Data ss:Type="String">项目总目标</Data></Cell>
     <Cell><Data ss:Type="String">构建多链路视觉识别系统</Data></Cell>
     <Cell><Data ss:Type="String">基于 ESP32-S3 与 Qt，实现图像采集、传输、显示、识别与播报</Data></Cell>
-    <Cell><Data ss:Type="String">先稳定串口基线，再抽象接口并接回 HTTP</Data></Cell>
+    <Cell><Data ss:Type="String">串口基线已稳定并线程化，HTTP 已接入；下一步做图像参数、视觉识别与 UVC</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">链路目标</Data></Cell>
     <Cell><Data ss:Type="String">支持三种图像输入链路</Data></Cell>
     <Cell><Data ss:Type="String">USB 串口 JPEG、WiFi HTTP/MJPEG、UVC</Data></Cell>
-    <Cell><Data ss:Type="String">优先 HTTP 作为主链路，串口作为调试链路，UVC 后置</Data></Cell>
+    <Cell><Data ss:Type="String">串口为主调试链路且已稳定；HTTP 已实现待优化；UVC 后置</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">客户端目标</Data></Cell>
     <Cell><Data ss:Type="String">形成统一视频源架构</Data></Cell>
     <Cell><Data ss:Type="String">统一显示、日志、FPS、识别入口，屏蔽底层链路差异</Data></Cell>
-    <Cell><Data ss:Type="String">后续抽象 ICameraSource</Data></Cell>
+    <Cell><Data ss:Type="String">已抽象 ICameraSource（Serial/HTTP 两种实现），后续补 UVC</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">硬件目标</Data></Cell>
@@ -91,8 +91,8 @@
    <Row>
     <Cell><Data ss:Type="String">识别目标</Data></Cell>
     <Cell><Data ss:Type="String">完成视觉识别与播报闭环</Data></Cell>
-    <Cell><Data ss:Type="String">支持 OpenCV 识别、结果显示、语音播报</Data></Cell>
-    <Cell><Data ss:Type="String">先完成统一帧入口，再接入识别链路</Data></Cell>
+    <Cell><Data ss:Type="String">支持轻量视觉识别、结果显示、语音播报</Data></Cell>
+    <Cell><Data ss:Type="String">统一帧入口已完成（有界面帧队列取最新帧），下一步做识别与播报 MVP</Data></Cell>
    </Row>
   </Table>
  </Worksheet>
@@ -135,7 +135,7 @@
     <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
     <Cell><Data ss:Type="String">2026-09</Data></Cell>
     <Cell><Data ss:Type="String">2026-09</Data></Cell>
-    <Cell><Data ss:Type="String">支持 PING、CAPTURE、STREAM_ON、STREAM_OFF</Data></Cell>
+    <Cell><Data ss:Type="String">支持 PING、CAPTURE、STREAM_ON、STREAM_OFF、SETTINGS</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">下位机</Data></Cell>
@@ -143,7 +143,71 @@
     <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
     <Cell><Data ss:Type="String">2026-09</Data></Cell>
     <Cell><Data ss:Type="String">2026-09</Data></Cell>
-    <Cell><Data ss:Type="String">当前外接 OV2640 可正常显示彩色正向图像</Data></Cell>
+    <Cell><Data ss:Type="String">外接 OV2640 可正常显示彩色正向图像</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">下位机</Data></Cell>
+    <Cell><Data ss:Type="String">协议 V2（CRC16 + 帧序号）</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-11</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">CAM1 帧头 + 尾部 CRC16/CCITT-FALSE，保留 CAM0 双版本兼容</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">FrameParser 独立解析器 + QtTest</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-11</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">纯内存解析器，34+ 用例覆盖半包/粘包/坏帧/CRC/序号/队列</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">ICameraSource 统一接口 + HttpCameraSource</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-11</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">串口/HTTP 双链路可切换，统一显示与日志入口</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">SerialCameraSource 线程化</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">moveToThread 到专用 QThread；queued 信号注册修复，跨线程只传值</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">连接状态机</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">区分 Connecting/Ready/Streaming；端口打开不等于设备就绪；失败回 Idle</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">相机设置链路</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">SETTINGS 下发/ACK/3 秒超时/失败回滚；支持分辨率与水平/垂直翻转</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">有界帧队列 + 运行统计</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">BoundedQueue 容量 3 丢旧帧；状态栏 FPS/丢帧/CRC/队列；[统计] 日志仅推流时输出</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">上位机</Data></Cell>
+    <Cell><Data ss:Type="String">日志系统</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">自定义 message handler 写 stderr；GBK 编码对齐；分类过滤；界面日志同步</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">上位机</Data></Cell>
@@ -186,6 +250,30 @@
     <Cell><Data ss:Type="String">显示当前图像分辨率</Data></Cell>
    </Row>
    <Row>
+    <Cell><Data ss:Type="String">测试</Data></Cell>
+    <Cell><Data ss:Type="String">短时 soak 推流</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">连续推流 1125 帧：队列弃 0、CRC 0、丢 1（0.09%）；30 分钟连续待补</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">文档</Data></Cell>
+    <Cell><Data ss:Type="String">协议规范 V2.0</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-11</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">补充 CRC16 与双版本兼容规则</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">文档</Data></Cell>
+    <Cell><Data ss:Type="String">项目开发问题汇总.md</Data></Cell>
+    <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12</Data></Cell>
+    <Cell><Data ss:Type="String">面试口述版：现象/排查/原因/解决</Data></Cell>
+   </Row>
+   <Row>
     <Cell><Data ss:Type="String">文档</Data></Cell>
     <Cell><Data ss:Type="String">视觉识别项目.md</Data></Cell>
     <Cell ss:StyleID="Done"><Data ss:Type="String">已完成</Data></Cell>
@@ -223,71 +311,80 @@
     <Cell ss:StyleID="Header"><Data ss:Type="String">依赖</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">阶段2</Data></Cell>
-    <Cell ss:StyleID="P0"><Data ss:Type="String">P0</Data></Cell>
-    <Cell><Data ss:Type="String">抽象统一相机源接口</Data></Cell>
-    <Cell><Data ss:Type="String">2026-09</Data></Cell>
-    <Cell><Data ss:Type="String">2026-09</Data></Cell>
-    <Cell><Data ss:Type="String">设计 ICameraSource，重构当前串口实现为 SerialCameraSource</Data></Cell>
-    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖当前串口链路基线可用</Data></Cell>
-   </Row>
-   <Row>
-    <Cell><Data ss:Type="String">阶段3</Data></Cell>
-    <Cell ss:StyleID="P0"><Data ss:Type="String">P0</Data></Cell>
-    <Cell><Data ss:Type="String">接回 WiFi HTTP/MJPEG</Data></Cell>
-    <Cell><Data ss:Type="String">2026-09</Data></Cell>
-    <Cell><Data ss:Type="String">2026-10</Data></Cell>
-    <Cell><Data ss:Type="String">下位机恢复 /capture 与 /stream，Qt 新增 HttpCameraSource</Data></Cell>
-    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一接口设计</Data></Cell>
-   </Row>
-   <Row>
-    <Cell><Data ss:Type="String">阶段4</Data></Cell>
+    <Cell><Data ss:Type="String">W7</Data></Cell>
     <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
-    <Cell><Data ss:Type="String">链路选择 UI</Data></Cell>
-    <Cell><Data ss:Type="String">2026-10</Data></Cell>
-    <Cell><Data ss:Type="String">2026-10</Data></Cell>
-    <Cell><Data ss:Type="String">支持 USB 串口、WiFi HTTP、UVC 三种链路切换</Data></Cell>
-    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖 Serial/HTTP 源</Data></Cell>
+    <Cell><Data ss:Type="String">配置持久化（QSettings）</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12-19</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12-21</Data></Cell>
+    <Cell><Data ss:Type="String">窗口几何、日志窗格、上次链路；写 %APPDATA%\CamVision\CamVision.ini</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">可立即开始</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">阶段4</Data></Cell>
+    <Cell><Data ss:Type="String">W8</Data></Cell>
     <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
-    <Cell><Data ss:Type="String">统一帧入口</Data></Cell>
-    <Cell><Data ss:Type="String">2026-10</Data></Cell>
-    <Cell><Data ss:Type="String">2026-10</Data></Cell>
-    <Cell><Data ss:Type="String">将显示与识别逻辑统一接入 QImage 帧输入</Data></Cell>
-    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一接口</Data></Cell>
+    <Cell><Data ss:Type="String">相机图像参数页（亮度/对比度/饱和度/锐度）</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12-22</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12-27</Data></Cell>
+    <Cell><Data ss:Type="String">扩展 SETTINGS 可选字段兼容旧固件；固件接 sensor 的 set_brightness 等；新增 QDialog 参数页</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖 W7；需确认驱动支持的参数范围</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">阶段5</Data></Cell>
+    <Cell><Data ss:Type="String">W9</Data></Cell>
     <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
-    <Cell><Data ss:Type="String">接入 OpenCV 识别链路</Data></Cell>
-    <Cell><Data ss:Type="String">2026-10</Data></Cell>
-    <Cell><Data ss:Type="String">2026-11</Data></Cell>
-    <Cell><Data ss:Type="String">打通手掌检测、手指数统计、数字识别</Data></Cell>
+    <Cell><Data ss:Type="String">视觉识别 MVP（运动/颜色块检测）</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12-28</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-05</Data></Cell>
+    <Cell><Data ss:Type="String">纯 Qt 像素算法，独立线程只处理最新帧；合成图单元测试</Data></Cell>
     <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一帧入口</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">阶段5</Data></Cell>
+    <Cell><Data ss:Type="String">W9</Data></Cell>
     <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
-    <Cell><Data ss:Type="String">接入语音播报链路</Data></Cell>
-    <Cell><Data ss:Type="String">2026-11</Data></Cell>
-    <Cell><Data ss:Type="String">2026-11</Data></Cell>
-    <Cell><Data ss:Type="String">联动 MAX98357 或客户端播报模块</Data></Cell>
-    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖识别结果输出</Data></Cell>
+    <Cell><Data ss:Type="String">语音播报</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-03</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-06</Data></Cell>
+    <Cell><Data ss:Type="String">QTextToSpeech 或 Windows SAPI；结果播报 + 节流，不做唤醒词</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖识别结果</Data></Cell>
    </Row>
    <Row>
-    <Cell><Data ss:Type="String">阶段6</Data></Cell>
+    <Cell><Data ss:Type="String">W10</Data></Cell>
     <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
-    <Cell><Data ss:Type="String">接入 UVC</Data></Cell>
-    <Cell><Data ss:Type="String">2026-11</Data></Cell>
-    <Cell><Data ss:Type="String">2026-12</Data></Cell>
-    <Cell><Data ss:Type="String">评估乐鑫官方 UVC 方案并实现 UvcCameraSource</Data></Cell>
-    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一接口与 UI</Data></Cell>
+    <Cell><Data ss:Type="String">HTTP 源优化</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-06</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-09</Data></Cell>
+    <Cell><Data ss:Type="String">先确认问题归属：性能 / 与串口源重复代码 / 功能补齐（stats 与 NotSupported）</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖问题清单确认</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">W11</Data></Cell>
+    <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
+    <Cell><Data ss:Type="String">UVC 相机源</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-10</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-15</Data></Cell>
+    <Cell><Data ss:Type="String">先做 30 分钟可行性验证（Qt 5.12 MinGW / DirectShow 或 OpenCV VideoCapture），再写 UvcCameraSource</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖统一接口；风险最高</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">W12</Data></Cell>
+    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell><Data ss:Type="String">收尾：CI + README + 演示 + STAR</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-16</Data></Cell>
+    <Cell><Data ss:Type="String">2027-01-25</Data></Cell>
+    <Cell><Data ss:Type="String">GitHub Actions 跑 QtTest；架构图/时序图；演示视频；面试 STAR 稿</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">依赖功能冻结</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">测试</Data></Cell>
+    <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
+    <Cell><Data ss:Type="String">30 分钟连续 soak（补测）</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12-20</Data></Cell>
+    <Cell><Data ss:Type="String">2026-12-20</Data></Cell>
+    <Cell><Data ss:Type="String">已有 3m26s 有效数据（1125 帧，队列弃 0、CRC 0、丢 1）；补连续 30 分钟并记内存</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">可并行</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">阶段7</Data></Cell>
-    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
     <Cell><Data ss:Type="String">迁移到 ESP32-S3 N16R8 CAM</Data></Cell>
     <Cell><Data ss:Type="String">待板到货</Data></Cell>
     <Cell><Data ss:Type="String">待板到货后 1 周</Data></Cell>
@@ -296,21 +393,30 @@
    </Row>
    <Row>
     <Cell><Data ss:Type="String">持续优化</Data></Cell>
-    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
     <Cell><Data ss:Type="String">日志系统增强</Data></Cell>
     <Cell><Data ss:Type="String">2026-09</Data></Cell>
     <Cell><Data ss:Type="String">持续进行</Data></Cell>
-    <Cell><Data ss:Type="String">增加清空日志、导出日志、日志级别筛选</Data></Cell>
+    <Cell><Data ss:Type="String">增加清空日志、导出日志、日志级别筛选（自定义 handler 已完成，剩余 UI 操作）</Data></Cell>
     <Cell ss:StyleID="Todo"><Data ss:Type="String">可并行开发</Data></Cell>
    </Row>
    <Row>
     <Cell><Data ss:Type="String">持续优化</Data></Cell>
-    <Cell ss:StyleID="P1"><Data ss:Type="String">P1</Data></Cell>
+    <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
     <Cell><Data ss:Type="String">FPS 系统增强</Data></Cell>
     <Cell><Data ss:Type="String">2026-09</Data></Cell>
     <Cell><Data ss:Type="String">持续进行</Data></Cell>
-    <Cell><Data ss:Type="String">增加平均 FPS、丢帧统计、显示规则统一</Data></Cell>
+    <Cell><Data ss:Type="String">平均 FPS、丢帧统计已有；剩余显示规则统一与带宽口径说明</Data></Cell>
     <Cell ss:StyleID="Todo"><Data ss:Type="String">可并行开发</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">可选</Data></Cell>
+    <Cell ss:StyleID="P2"><Data ss:Type="String">P2</Data></Cell>
+    <Cell><Data ss:Type="String">SQLite 记录（设置/检测历史）</Data></Cell>
+    <Cell><Data ss:Type="String">待定</Data></Cell>
+    <Cell><Data ss:Type="String">待定</Data></Cell>
+    <Cell><Data ss:Type="String">视时间决定；不阻塞主线，可裁剪</Data></Cell>
+    <Cell ss:StyleID="Todo"><Data ss:Type="String">可裁剪</Data></Cell>
    </Row>
   </Table>
  </Worksheet>

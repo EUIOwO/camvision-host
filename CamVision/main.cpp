@@ -6,8 +6,8 @@
 #include <QMetaType>
 #include <QLoggingCategory>
 #include <cstdio>
-
 #include <atomic>
+#include <QSettings>
 
 static void messageHandler(QtMsgType type, const QMessageLogContext &, const QString &msg)
 {

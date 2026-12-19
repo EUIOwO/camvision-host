@@ -17,6 +17,8 @@
 #include <QTimer>
 #include <QThread>
 #include <QStatusBar>
+#include <QSettings>
+#include <QCoreApplication>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
@@ -33,6 +35,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     // ui->gridLayout->setRowStretch(1, 1);
 
     setupLogDock();
+
+    loadUiSettings(); // 在logDock创建之后调用
 
     m_serialThread = new QThread(this);
     m_serialSource = new SerialCameraSource();
@@ -58,7 +62,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     Logger *logger = &Logger::instance();
     connect(logger, &Logger::messageLogged, this, &MainWindow::appendLogMessage);
 
-    onSourceTypeChanged(0);
+    onSourceTypeChanged(ui->comboSourceType->currentIndex());
     postToSource([](ICameraSource *s)
                  { s->refreshEndpoints(); });
     setOfflineState();
@@ -81,6 +85,8 @@ MainWindow::~MainWindow()
 void MainWindow::on_btnConnect_clicked()
 {
     Logger::instance().info("用户点击连接");
+
+    m_autoApplyPending = m_currentSource && m_currentSource->sourceType() == ICameraSource::SourceType::Serial;
 
     ui->labelStatus->setText("Connecting...");
     ui->labelStatus->setStyleSheet("color:orange;");
@@ -434,6 +440,13 @@ void MainWindow::onSourceDeactivationFinished(ICameraSource::DeactivateReason re
 void MainWindow::onSourceStateChanged(ICameraSource::SourceState state)
 {
     applyUiState(state);
+
+    if(state == ICameraSource::SourceState::Ready && m_autoApplyPending)
+    {
+        m_autoApplyPending = false;
+        Logger::instance().info("[设置] 设备已就绪，自动下发上次保存的相机参数");
+        requestSettings();
+    }
 }
 
 void MainWindow::appendLogMessage(const QString &timestamp, const QString &levelText, const QString &message)
@@ -467,7 +480,7 @@ void MainWindow::requestSettings()
     wanted.verticalFlip = ui->checkBoxVFlip->isChecked();
     wanted.horizontalFlip = ui->checkBoxHFlip->isChecked();
 
-    const quint64 id = m_settingRequestId++;
+    const quint64 id = ++m_settingRequestId;
 
     postToSource([wanted, id](ICameraSource *s)
                  { s->applySettings(wanted, id); });
@@ -512,7 +525,7 @@ void MainWindow::onStatsUpdated(const SourceStats &s)
             .arg(s.queueCapacity)
             .arg(s.queueDropped));
     static int ticks = 0;
-    if (++ticks % 10 == 0)   // 约 10 秒一条
+    if (++ticks % 10 == 0) // 约 10 秒一条
     {
         Logger::instance().info(QString("[统计] FPS=%1 帧=%2 丢=%3 重=%4 CRC=%5 队列弃=%6")
                                     .arg(s.fps, 0, 'f', 1)
@@ -522,7 +535,7 @@ void MainWindow::onStatsUpdated(const SourceStats &s)
                                     .arg(s.crcErrors)
                                     .arg(s.queueDropped));
     }
-    //有异常就标红
+    // 有异常就标红
     const bool bad = s.sequenceLost > 0 || s.crcErrors > 0 || s.duplicates > 0 || s.queueDropped > 0;
     ui->labelStats->setStyleSheet(bad ? "color:#c00000;" : "");
 }
@@ -575,8 +588,8 @@ void MainWindow::applyUiState(ICameraSource::SourceState state)
         ui->labelStatus->setStyleSheet("color:red;");
     }
 
-    //非推流状态不统计
-    if(!streaming)
+    // 非推流状态不统计
+    if (!streaming)
     {
         ui->labelStats->setText("统计：--");
         ui->labelStats->setStyleSheet("");
@@ -604,6 +617,59 @@ void MainWindow::showFrame(const QImage &image)
     ui->labelImage->setPixmap(QPixmap::fromImage(image).scaled(ui->labelImage->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
     ui->labelStatus->setText("Online");
     ui->labelStatus->setStyleSheet("color:green;");
+}
+
+void MainWindow::loadUiSettings()
+{
+    QSettings settings(QCoreApplication::applicationDirPath() + "/CamVision.ini", QSettings::IniFormat);
+
+    // 窗口位置、大小、最大化状态
+    const QByteArray geometry = settings.value("window/geometry").toByteArray();
+    if (!geometry.isEmpty())
+    {
+        restoreGeometry(geometry);
+    }
+
+    // 日志窗格停靠位置
+    const QByteArray state = settings.value("window/state").toByteArray();
+    if (!state.isEmpty())
+    {
+        restoreState(state);
+    }
+
+    // 上次选的链路
+    const int index = settings.value("link/sourceType", 0).toInt();
+    if (index >= 0 && index < ui->comboSourceType->count())
+    {
+        const QSignalBlocker blocker(ui->comboSourceType);
+        ui->comboSourceType->setCurrentIndex(index);
+    }
+
+    //上次的相机设置参数，只恢复控件，真正下发给设备要等Ready
+    const int resIndex = settings.value("camera/resolutionIndex", 0).toInt();
+    if(resIndex >= 0 && resIndex < ui->comboResolution->count())
+    {
+        const QSignalBlocker blocker(ui->comboResolution);
+        ui->comboResolution->setCurrentIndex(resIndex);
+    }
+    {
+        const QSignalBlocker blockerV(ui->checkBoxVFlip);
+        const QSignalBlocker blockerH(ui->checkBoxHFlip);
+        ui->checkBoxVFlip->setChecked(settings.value("camera/vflip", false).toBool());
+        ui->checkBoxHFlip->setChecked(settings.value("camera/hflip", false).toBool());
+    }
+}
+
+void MainWindow::saveUiSettings()
+{
+    QSettings settings(QCoreApplication::applicationDirPath() + "/CamVision.ini", QSettings::IniFormat);
+    settings.setValue("window/geometry", saveGeometry());
+    settings.setValue("window/state", saveState());
+    settings.setValue("link/sourceType", ui->comboSourceType->currentIndex());
+    settings.setValue("camera/resolutionIndex", ui->comboResolution->currentIndex());
+    settings.setValue("camera/vflip", ui->checkBoxVFlip->isChecked());
+    settings.setValue("camera/hflip", ui->checkBoxHFlip->isChecked());
+    settings.sync(); // 立刻落盘，避免程序被强杀时丢
 }
 
 void MainWindow::postToSource(const std::function<void(ICameraSource *)> &fn)
@@ -646,6 +712,8 @@ void MainWindow::closeEvent(QCloseEvent *event)
 {
     if (m_allowClose)
     {
+        Logger::instance().info("[配置] closeEvent: 进入保存分支");
+        saveUiSettings();
         event->accept();
         return;
     }

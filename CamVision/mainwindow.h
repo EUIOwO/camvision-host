@@ -4,6 +4,7 @@
 #include <QMainWindow>
 #include <QPlainTextEdit>
 #include <QSignalBlocker>
+#include <QTime>
 #include "icamerasource.h"
 #include "camerasettings.h"
 
@@ -47,7 +48,11 @@ private slots:
     void requestSettings();
     void onSettingFinished(quint64 requestId, const SettingResult &result);
 
+    void onStatsUpdated(const SourceStats &stats);
+
     void on_showLogs_clicked();
+
+    void pullLatestFrame();
 protected:
     void closeEvent(QCloseEvent *event) override;
 
@@ -61,6 +66,7 @@ private:
     QDockWidget *m_logDock = nullptr;
     QPlainTextEdit *m_logView = nullptr;
     QThread *m_serialThread = nullptr;
+    QTimer *m_frameTimer = nullptr;
 
     void bindSource(ICameraSource *source);
     void updateEndpointLabel();
@@ -71,6 +77,8 @@ private:
     void applyUiState(ICameraSource::SourceState state);
     void syncSettingControls(const CameraSettings &settings);   //回填控件
 
+    void showFrame(const QImage &image);
+
     //把一次源操作投递到源所在线程执行，UI线程不负责工作线程对象
     void postToSource(const std::function<void(ICameraSource *)> &fn);
 
@@ -79,6 +87,7 @@ private:
     CameraSettings m_appliedSettings;   //最近一次设备确认值
     quint64 m_settingRequestId = 0; //每次请求一个新Id,用来识别迟到的回复
 
+    BoundedQueue<QImage> m_frameQueue{3};//UI线程拥有，工作线程只通过指针写
 
 };
 

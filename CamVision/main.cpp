@@ -31,6 +31,7 @@ static void registerMetaType()
 
     qRegisterMetaType<ICameraSource::DeactivateReason>("ICameraSource::DeactivateReason");
     qRegisterMetaType<ICameraSource::SourceState>("ICameraSource::SourceState");
+    qRegisterMetaType<SourceStats>("SourceStats");
 }
 
 int main(int argc, char *argv[])

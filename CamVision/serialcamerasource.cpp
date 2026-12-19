@@ -154,8 +154,13 @@ void SerialCameraSource::finishSettings(const SettingResult &result)
                                 .arg(requestId)
                                 .arg(static_cast<int>(result.outcome))
                                 .arg(result.reason));
-                                
+
     emit settingFinished(requestId, result);
+}
+
+void SerialCameraSource::setFrameQueue(BoundedQueue<QImage> *queue)
+{
+    m_frameQueue = queue;
 }
 
 void SerialCameraSource::startReconnect(const QString &statusText)
@@ -193,7 +198,7 @@ void SerialCameraSource::handleTerminalFailure(const QString &reason)
     stopReconnect();
     closePort();
     updateStatus("offline");
-    setState(SourceState::Idle);//失败必须落回Idle
+    setState(SourceState::Idle); // 失败必须落回Idle
     emit connectionFailed(reason);
 }
 
@@ -553,15 +558,15 @@ void SerialCameraSource::sendStreamKeepAlive()
 /// </summary>
 void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 requestId)
 {
-    //统一处理设置拒绝原因
+    // 统一处理设置拒绝原因
     const auto reject = [this, requestId](SettingOutcome outcome, const QString &reason)
     {
         const QString text = QString("[设置] 拒绝 requestId=%1: %2(outcome=%3)")
-        .arg(requestId)
-        .arg(reason)
-        .arg(static_cast<int>(outcome));
+                                 .arg(requestId)
+                                 .arg(reason)
+                                 .arg(static_cast<int>(outcome));
 
-        if(outcome == SettingOutcome::Busy)
+        if (outcome == SettingOutcome::Busy)
         {
             Logger::instance().info(text);
         }
@@ -572,7 +577,6 @@ void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 r
         emit settingFinished(requestId, makeResult(outcome, reason));
     };
 
-    
     QByteArray sizeName;
     if (settings.resolution == QSize(160, 120))
     {
@@ -701,6 +705,9 @@ void SerialCameraSource::initInThread()
     m_probeTimer = new QTimer(this);
     m_probeTimer->setInterval(300);
 
+    m_statsTimer = new QTimer(this);
+    m_statsTimer->setInterval(1000);
+
     connect(m_serialPort, &QSerialPort::readyRead, this, &SerialCameraSource::onSerialReadyRead);
     connect(m_serialPort, &QSerialPort::errorOccurred, this, &SerialCameraSource::onSerialError);
     connect(m_streamTimeoutTimer, &QTimer::timeout, this, &SerialCameraSource::onStreamTimeout);
@@ -714,6 +721,41 @@ void SerialCameraSource::initInThread()
         result.reason = QStringLiteral("设备确认超时，设备实际参数尚未确认");
         finishSettings(result); });
     connect(m_probeTimer, &QTimer::timeout, this, &SerialCameraSource::probeDevicesReady);
+    //每秒做一次统计并emit
+    connect(m_statsTimer, &QTimer::timeout, this, [this]() 
+    {
+        //只有在正式推流时才会进行统计
+        if (!m_streaming)
+        {
+            return;
+        }
+
+        SourceStats s;
+        const FrameParserStats &p = m_parser.stats();
+
+        s.framesParsed = p.framesOk;
+        s.crcErrors = p.crcErrors;
+        s.resyncCount = p.resyncCount;
+        
+        s.sequenceLost = m_frameSequence.lostFrames();
+        s.duplicates = m_frameSequence.duplicates();
+        s.rebases = m_frameSequence.rebases();
+
+        s.fps = m_fpsCounter.currentFps();
+
+        //队列是UI所有的，但它的getter都加锁，从worker读是安全的
+        if(m_frameQueue)
+        {
+            s.queueDropped = m_frameQueue->dropped();
+            s.queueSize = m_frameQueue->size();
+            s.queueCapacity = m_frameQueue->capacity();
+        }
+
+        emit statsUpdated(s);
+
+    });
+
+    m_statsTimer->start();
 }
 
 void SerialCameraSource::onSerialReadyRead()
@@ -737,8 +779,8 @@ void SerialCameraSource::onSerialReadyRead()
             m_readyProbe.clear();
             m_parser.reset(); // 丢掉启动残留文本
             updateStatus(QString("%1 已就绪").arg(m_portName));
-            setState(SourceState::Ready);//握手成功才代表可以发送命令了
-            sendPendingCommand(); // 现在才发CAPTURE / STREAM_ON
+            setState(SourceState::Ready); // 握手成功才代表可以发送命令了
+            sendPendingCommand();         // 现在才发CAPTURE / STREAM_ON
         }
         else if (m_readyProbe.size() > 512)
         {
@@ -904,7 +946,15 @@ void SerialCameraSource::publishFrame(const QByteArray &frameData, quint32 frame
         return;
     }
 
-    emit frameReady(image);
+    if (m_frameQueue)
+    {
+        // 队列满会丢弃最旧帧并计数；QImage是隐式共享的，push只增加引用计数
+        m_frameQueue->push(image);
+    }
+    else
+    {
+        emit frameReady(image); // 没队列时退回老路径
+    }
     emit fpsUpdated(m_fpsCounter.addFrame());
 
     setState(streamingFrame ? SourceState::Streaming : SourceState::Ready);

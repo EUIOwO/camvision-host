@@ -70,6 +70,8 @@ private:
     //所有设置结束结果统一收尾，确保清理状态后再通知UI
     void finishSettings(const SettingResult &result);
 
+    void setFrameQueue(BoundedQueue<QImage> *queue) override;
+
     bool m_initialized = false;
 
     QString m_portName;
@@ -84,6 +86,7 @@ private:
     QTimer *m_keepAliveTimer = nullptr;
     QTimer *m_settingsTimer = nullptr; //设置确认倒计时
     QTimer *m_probeTimer = nullptr; //探测计时器
+    QTimer *m_statsTimer = nullptr;//每秒上报一次运行统计
 
     bool m_busy = false; //抓拍忙碌状态
     bool m_streaming = false; //视频流状态
@@ -118,6 +121,8 @@ private:
     DeactivateReason m_deactivateReason = DeactivateReason::Disconnect;
 
     SequenceTracker m_frameSequence;
+
+    BoundedQueue<QImage> *m_frameQueue = nullptr;//UI持有，只读指针
 };
 
 #endif // SERIALCAMERASOURCE_H

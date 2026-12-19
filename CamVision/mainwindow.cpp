@@ -16,6 +16,7 @@
 #include <QCloseEvent>
 #include <QTimer>
 #include <QThread>
+#include <QStatusBar>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
@@ -48,6 +49,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(ui->checkBoxVFlip, &QCheckBox::toggled, this, &MainWindow::requestSettings);
     connect(ui->checkBoxHFlip, &QCheckBox::toggled, this, &MainWindow::requestSettings);
     connect(ui->comboResolution, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &MainWindow::requestSettings);
+
+    m_frameTimer = new QTimer(this);
+    m_frameTimer->setInterval(16); // 取帧上限 60Hz
+    connect(m_frameTimer, &QTimer::timeout, this, &MainWindow::pullLatestFrame);
+    m_frameTimer->start();
 
     Logger *logger = &Logger::instance();
     connect(logger, &Logger::messageLogged, this, &MainWindow::appendLogMessage);
@@ -86,9 +92,7 @@ void MainWindow::on_btnConnect_clicked()
                  });
 
     postToSource([](ICameraSource *s)
-                 {
-                     s->captureFrame();
-                 });
+                 { s->captureFrame(); });
 }
 
 void MainWindow::on_btnDisconnect_clicked()
@@ -106,13 +110,7 @@ void MainWindow::on_btnDisconnect_clicked()
 
 void MainWindow::onFrameReady(const QImage &image)
 {
-    m_currentImage = image;
-    updateResolutionLabel(image.size());
-
-    ui->labelImage->setPixmap(QPixmap::fromImage(image).scaled(ui->labelImage->size(), 
-                                Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    ui->labelStatus->setText("Online");
-    ui->labelStatus->setStyleSheet("color:green;");
+    showFrame(image);
 }
 
 void MainWindow::onConnectionFailed(const QString &reason)
@@ -262,10 +260,15 @@ void MainWindow::bindSource(ICameraSource *source)
         connect(m_currentSource, &ICameraSource::deactivationFinished, this, &MainWindow::onSourceDeactivationFinished);
         connect(m_currentSource, &ICameraSource::stateChanged, this, &MainWindow::onSourceStateChanged);
         connect(m_currentSource, &ICameraSource::settingFinished, this, &MainWindow::onSettingFinished);
+        connect(m_currentSource, &ICameraSource::statsUpdated, this, &MainWindow::onStatsUpdated);
     }
 
     updateEndpointLabel();
     applyUiState(ICameraSource::SourceState::Idle);
+
+    BoundedQueue<QImage> *queue = &m_frameQueue;
+    postToSource([queue](ICameraSource *source)
+                 { source->setFrameQueue(queue); });
 }
 
 void MainWindow::updateEndpointLabel()
@@ -379,7 +382,7 @@ void MainWindow::onFpsUpdated(double fps)
 
 void MainWindow::onSourceDeactivationFinished(ICameraSource::DeactivateReason reason, bool confirmed)
 {
-    m_closePending = false; //复位待关闭标志
+    m_closePending = false; // 复位待关闭标志
 
     if (!confirmed)
     {
@@ -451,42 +454,41 @@ void MainWindow::appendLogMessage(const QString &timestamp, const QString &level
 
 void MainWindow::requestSettings()
 {
-    if(!m_currentSource)
+    if (!m_currentSource)
     {
         return;
     }
 
-    //在UI线程把控件读成"值"，再整体传给工作线程
+    // 在UI线程把控件读成"值"，再整体传给工作线程
     CameraSettings wanted;
     const int index = ui->comboResolution->currentIndex();
-    wanted.resolution = index == 0 ? QSize(160,120) : index == 1 ? QSize(320,240) : QSize(640,480);
+    wanted.resolution = index == 0 ? QSize(160, 120) : index == 1 ? QSize(320, 240)
+                                                                  : QSize(640, 480);
     wanted.verticalFlip = ui->checkBoxVFlip->isChecked();
     wanted.horizontalFlip = ui->checkBoxHFlip->isChecked();
 
     const quint64 id = m_settingRequestId++;
 
     postToSource([wanted, id](ICameraSource *s)
-    {
-       s->applySettings(wanted, id);
-    });
+                 { s->applySettings(wanted, id); });
 }
 
 void MainWindow::onSettingFinished(quint64 requestId, const SettingResult &result)
 {
-    if(requestId != m_settingRequestId)
+    if (requestId != m_settingRequestId)
     {
         return;
     }
 
-    if(result.applied())
+    if (result.applied())
     {
         m_appliedSettings = result.actual;
-        syncSettingControls(result.actual); //以设备确认值回填
+        syncSettingControls(result.actual); // 以设备确认值回填
         statusBar()->showMessage("设置已生效", 2000);
     }
-    else if(result.needRollBack())
+    else if (result.needRollBack())
     {
-        syncSettingControls(m_appliedSettings); //确定没生效，控件回到上次确认值
+        syncSettingControls(m_appliedSettings); // 确定没生效，控件回到上次确认值
         statusBar()->showMessage(QString("设置失败：%1").arg(result.reason), 5000);
     }
     else
@@ -494,8 +496,35 @@ void MainWindow::onSettingFinished(quint64 requestId, const SettingResult &resul
         statusBar()->showMessage(QString("设置结果未知：%1").arg(result.reason), 5000);
     }
 
-    Logger::instance().info(QString("[设置] id=%1 outcome=%2 %3").arg(requestId).arg(static_cast<int>(result.outcome))
-                                                                    .arg(result.reason));
+    Logger::instance().info(QString("[设置] id=%1 outcome=%2 %3").arg(requestId).arg(static_cast<int>(result.outcome)).arg(result.reason));
+}
+
+void MainWindow::onStatsUpdated(const SourceStats &s)
+{
+    ui->labelStats->setText(
+        QString("FPS %1 | 帧 %2 | 丢 %3 | 重 %4 | CRC %5 | 队列 %6/%7 弃 %8")
+            .arg(s.fps, 0, 'f', 1)
+            .arg(s.framesParsed)
+            .arg(s.sequenceLost)
+            .arg(s.duplicates)
+            .arg(s.crcErrors)
+            .arg(s.queueSize)
+            .arg(s.queueCapacity)
+            .arg(s.queueDropped));
+    static int ticks = 0;
+    if (++ticks % 10 == 0)   // 约 10 秒一条
+    {
+        Logger::instance().info(QString("[统计] FPS=%1 帧=%2 丢=%3 重=%4 CRC=%5 队列弃=%6")
+                                    .arg(s.fps, 0, 'f', 1)
+                                    .arg(s.framesParsed)
+                                    .arg(s.sequenceLost)
+                                    .arg(s.duplicates)
+                                    .arg(s.crcErrors)
+                                    .arg(s.queueDropped));
+    }
+    //有异常就标红
+    const bool bad = s.sequenceLost > 0 || s.crcErrors > 0 || s.duplicates > 0 || s.queueDropped > 0;
+    ui->labelStats->setStyleSheet(bad ? "color:#c00000;" : "");
 }
 
 void MainWindow::updateResolutionLabel(const QSize &size)
@@ -531,7 +560,7 @@ void MainWindow::applyUiState(ICameraSource::SourceState state)
     const bool streaming = (state == ICameraSource::SourceState::Streaming);
     const bool stopping = (state == ICameraSource::SourceState::Stopping);
 
-    //只要不再“正在干活”状态，就必须能再次发起连接
+    // 只要不再“正在干活”状态，就必须能再次发起连接
     ui->btnConnect->setEnabled(idle || ready || streaming || stopping);
     ui->btnDisconnect->setEnabled(connecting || ready || streaming || stopping);
 
@@ -545,18 +574,36 @@ void MainWindow::applyUiState(ICameraSource::SourceState state)
         ui->labelStatus->setText("Offline");
         ui->labelStatus->setStyleSheet("color:red;");
     }
+
+    //非推流状态不统计
+    if(!streaming)
+    {
+        ui->labelStats->setText("统计：--");
+        ui->labelStats->setStyleSheet("");
+    }
 }
 
 void MainWindow::syncSettingControls(const CameraSettings &settings)
 {
-    //回填必须屏蔽信号，否则setChecked会再触发 toggled
+    // 回填必须屏蔽信号，否则setChecked会再触发 toggled
     const QSignalBlocker blockV(ui->checkBoxVFlip);
     const QSignalBlocker blockH(ui->checkBoxHFlip);
     const QSignalBlocker blockR(ui->comboResolution);
 
     ui->checkBoxVFlip->setChecked(settings.verticalFlip);
     ui->checkBoxHFlip->setChecked(settings.horizontalFlip);
-    ui->comboResolution->setCurrentIndex(settings.resolution == QSize(160, 120) ? 0 : settings.resolution == QSize(320, 240) ? 1 : 2);
+    ui->comboResolution->setCurrentIndex(settings.resolution == QSize(160, 120) ? 0 : settings.resolution == QSize(320, 240) ? 1
+                                                                                                                             : 2);
+}
+
+void MainWindow::showFrame(const QImage &image)
+{
+    m_currentImage = image;
+    updateResolutionLabel(image.size());
+
+    ui->labelImage->setPixmap(QPixmap::fromImage(image).scaled(ui->labelImage->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    ui->labelStatus->setText("Online");
+    ui->labelStatus->setStyleSheet("color:green;");
 }
 
 void MainWindow::postToSource(const std::function<void(ICameraSource *)> &fn)
@@ -576,6 +623,25 @@ void MainWindow::on_showLogs_clicked()
     setupLogDock();
 }
 
+void MainWindow::pullLatestFrame()
+{
+    QImage frame;
+    QImage latest;
+    bool got = false;
+
+    // timeoout = 0 非阻塞，取完当前所有帧，只显最后一帧，中间的自然丢弃
+    while (m_frameQueue.take(frame, 0))
+    {
+        latest = frame;
+        got = true;
+    }
+
+    if (got)
+    {
+        showFrame(latest);
+    }
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     if (m_allowClose)
@@ -593,14 +659,14 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
     m_closePending = true;
 
-    QTimer::singleShot(3000, this, [this](){
+    QTimer::singleShot(3000, this, [this]()
+                       {
         if(!m_allowClose)
         {
             Logger::instance().warning("停用超时，强制关闭窗口");
             m_allowClose = true;
             close();
-        }
-    });
+        } });
 
     if (!m_currentSource)
     {

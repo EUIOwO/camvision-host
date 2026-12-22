@@ -10,6 +10,15 @@ struct CameraSettings
     QSize resolution = QSize(160, 120); //尺寸
     bool verticalFlip = false; //垂直
     bool horizontalFlip = false; //水平
+
+    int brightness = 0;//亮度
+    int contrast = 0;//对比度
+    int saturation = 0;//饱和度
+    int jpegQuality = 15;//JPAG质量（0..63，15是固件侧的初始值）
+    int wbMode = 0;//白平衡模式 0..4
+    int specialEffect = 0;//特殊效果 0..6
+    bool colorbar = false;//彩条测试
+
 };
 
 // 设置请求的最终结果。注意：这是“领域”概念，不含任何线上状态码

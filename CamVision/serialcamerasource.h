@@ -27,6 +27,8 @@ public:
     
     void deactivate(DeactivateReason reason) override;
 
+    quint32 supportedSettings() const override;
+
 public slots:
     //线程初始化入口，由主窗口在moveToThread之后通过线程的 started信号调用
     void initInThread();
@@ -45,8 +47,6 @@ private slots:
     void applySettings(const CameraSettings &settings, quint64 requestId) override;
 
     void probeDevicesReady(); //探测设备就绪状态
-
-
 
 private:
     bool openPort(bool allowReconnect);

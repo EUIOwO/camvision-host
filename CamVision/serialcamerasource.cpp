@@ -472,6 +472,13 @@ void SerialCameraSource::deactivate(DeactivateReason reason)
     m_stopAckTimer->start();
 }
 
+quint32 SerialCameraSource::supportedSettings() const
+{
+    return CanSetResolution | CanSetVerticalFlip | CanSetHorizontalFlip |
+               CanSetBrightness | CanSetContrast | CanSetSaturation |
+               CanSetJpegQuality | CanSetWbMode | CanSetSpecialEffect | CanSetColorbar;
+}
+
 void SerialCameraSource::sendPendingCommand()
 {
     if (!m_serialPort->isOpen())
@@ -628,6 +635,20 @@ void SerialCameraSource::applySettings(const CameraSettings &settings, quint64 r
     command += (settings.verticalFlip ? '1' : '0');
     command += ' ';
     command += (settings.horizontalFlip ? '1' : '0');
+    command += ' ';
+    command += QByteArray::number(settings.brightness);
+    command += ' ';
+    command += QByteArray::number(settings.contrast);
+    command += ' ';
+    command += QByteArray::number(settings.saturation);
+    command += ' ';
+    command += QByteArray::number(settings.jpegQuality);
+    command += ' ';
+    command += QByteArray::number(settings.wbMode);
+    command += ' ';
+    command += QByteArray::number(settings.specialEffect);
+    command += ' ';
+    command += (settings.colorbar ? '1' : '0');
     command += '\n';
 
     Logger::instance().debug(QString("[串口相机] 发送设置 id=%1 %2 v=%3 h=%4")
@@ -1037,6 +1058,7 @@ void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
         {
         // 设备已应用
         case 0:
+            result.actual = m_requestSettings;   // 旧固件回包字段少时，沿用请求值
             result.outcome = SettingOutcome::Applied;
             {
                 const quint8 sizeCode = static_cast<quint8>(payload.at(1));
@@ -1046,6 +1068,19 @@ void SerialCameraSource::dispatchFrame(const CameraFrame &frame)
             }
             result.actual.verticalFlip = payload.at(2) == 1;
             result.actual.horizontalFlip = payload.at(3) == 1;
+            if(payload.size() >= 7)
+            {
+                result.actual.brightness = static_cast<qint8>(payload.at(4));
+                result.actual.contrast = static_cast<qint8>(payload.at(5));
+                result.actual.saturation = static_cast<qint8>(payload.at(6));
+            }
+            if(payload.size() >= 11)
+            {
+                result.actual.jpegQuality = static_cast<qint8>(payload.at(7));
+                result.actual.wbMode = static_cast<qint8>(payload.at(8));
+                result.actual.specialEffect = static_cast<qint8>(payload.at(9));
+                result.actual.colorbar = payload.at(10) != 0;
+            }
             result.reason = QStringLiteral("设置已生效");
             break;
         case 1:

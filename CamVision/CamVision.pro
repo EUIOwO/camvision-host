@@ -24,6 +24,7 @@ SOURCES += \
     frameparser.cpp \
     httpcamerasource.cpp \
     imageprocessor.cpp \
+    imagesettingsdialog.cpp \
     logger.cpp \
     main.cpp \
     mainwindow.cpp \
@@ -39,6 +40,7 @@ HEADERS += \
     httpcamerasource.h \
     icamerasource.h \
     imageprocessor.h \
+    imagesettingsdialog.h \
     logger.h \
     mainwindow.h \
     sequencetracker.h \
@@ -46,6 +48,7 @@ HEADERS += \
     voiceplayer.h
 
 FORMS += \
+    imagesettingsdialog.ui \
     mainwindow.ui
 
 # Default rules for deployment.

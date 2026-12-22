@@ -7,6 +7,7 @@
 #include <QTime>
 #include "icamerasource.h"
 #include "camerasettings.h"
+#include "imagesettingsdialog.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainWindow; }
@@ -53,6 +54,8 @@ private slots:
     void on_showLogs_clicked();
 
     void pullLatestFrame();
+    void on_btnImageSettings_clicked();
+
 protected:
     void closeEvent(QCloseEvent *event) override;
 
@@ -89,6 +92,8 @@ private:
     bool m_allowClose = false;
     bool m_autoApplyPending = false;//连接成功后，等设备Ready时把保存的参数下发一次
     CameraSettings m_appliedSettings;   //最近一次设备确认值
+    CameraSettings m_imageSettings; //画面参数
+
     quint64 m_settingRequestId = 0; //每次请求一个新Id,用来识别迟到的回复
 
     BoundedQueue<QImage> m_frameQueue{3};//UI线程拥有，工作线程只通过指针写

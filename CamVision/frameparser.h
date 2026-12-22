@@ -60,23 +60,23 @@ struct FrameParserStats
 
 };
 
-struct SettingResultPyload
-{
-    enum class Status : quint8
-    {
-        Success          = 0,
-        InvalidParameter = 1,
-        CameraBusy        = 2,
-        ApplyFailed      = 3
-    };
+// struct SettingResultPyload
+// {
+//     enum class Status : quint8
+//     {
+//         Success          = 0,
+//         InvalidParameter = 1,
+//         CameraBusy        = 2,
+//         ApplyFailed      = 3
+//     };
 
-    Status status       = Status::Success;
-    quint8 size         = 0;
-    quint8 vFlip        = 0;
-    quint8 hMirror      = 0;
+//     Status status       = Status::Success;
+//     quint8 size         = 0;
+//     quint8 vFlip        = 0;
+//     quint8 hMirror      = 0;
 
-    static std::optional<SettingResultPyload> fromPayLoad(const QByteArray &payload);
-};
+//     static std::optional<SettingResultPyload> fromPayLoad(const QByteArray &payload);
+// };
 
 // 线上字节 → 枚举；不在白名单内返回 nullopt，解析器据此重同步   
 std::optional<FrameType> frameTypeFromWire(quint8 raw);

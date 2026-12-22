@@ -256,6 +256,13 @@ void MainWindow::bindSource(ICameraSource *source)
 
     m_currentSource = source;
 
+    const quint32 caps = source ? source->supportedSettings() : 0;
+    ui->btnImageSettings->setEnabled(
+        (caps & (ICameraSource::CanSetBrightness | ICameraSource::CanSetContrast |
+                 ICameraSource::CanSetSaturation | ICameraSource::CanSetJpegQuality |
+                 ICameraSource::CanSetWbMode | ICameraSource::CanSetSpecialEffect |
+                 ICameraSource::CanSetColorbar)) != 0);
+
     if (m_currentSource)
     {
         connect(m_currentSource, &ICameraSource::frameReady, this, &MainWindow::onFrameReady);
@@ -441,7 +448,7 @@ void MainWindow::onSourceStateChanged(ICameraSource::SourceState state)
 {
     applyUiState(state);
 
-    if(state == ICameraSource::SourceState::Ready && m_autoApplyPending)
+    if (state == ICameraSource::SourceState::Ready && m_autoApplyPending)
     {
         m_autoApplyPending = false;
         Logger::instance().info("[设置] 设备已就绪，自动下发上次保存的相机参数");
@@ -473,7 +480,7 @@ void MainWindow::requestSettings()
     }
 
     // 在UI线程把控件读成"值"，再整体传给工作线程
-    CameraSettings wanted;
+    CameraSettings wanted = m_imageSettings;
     const int index = ui->comboResolution->currentIndex();
     wanted.resolution = index == 0 ? QSize(160, 120) : index == 1 ? QSize(320, 240)
                                                                   : QSize(640, 480);
@@ -605,8 +612,10 @@ void MainWindow::syncSettingControls(const CameraSettings &settings)
 
     ui->checkBoxVFlip->setChecked(settings.verticalFlip);
     ui->checkBoxHFlip->setChecked(settings.horizontalFlip);
-    ui->comboResolution->setCurrentIndex(settings.resolution == QSize(160, 120) ? 0 : settings.resolution == QSize(320, 240) ? 1
-                                                                                                                             : 2);
+    ui->comboResolution->setCurrentIndex(settings.resolution == QSize(160, 120)   ? 0
+                                         : settings.resolution == QSize(320, 240) ? 1
+                                                                                  : 2);
+    m_imageSettings = settings; // 设备确认值同步回“当前期望值”
 }
 
 void MainWindow::showFrame(const QImage &image)
@@ -645,9 +654,9 @@ void MainWindow::loadUiSettings()
         ui->comboSourceType->setCurrentIndex(index);
     }
 
-    //上次的相机设置参数，只恢复控件，真正下发给设备要等Ready
+    // 上次的相机设置参数，只恢复控件，真正下发给设备要等Ready
     const int resIndex = settings.value("camera/resolutionIndex", 0).toInt();
-    if(resIndex >= 0 && resIndex < ui->comboResolution->count())
+    if (resIndex >= 0 && resIndex < ui->comboResolution->count())
     {
         const QSignalBlocker blocker(ui->comboResolution);
         ui->comboResolution->setCurrentIndex(resIndex);
@@ -657,6 +666,14 @@ void MainWindow::loadUiSettings()
         const QSignalBlocker blockerH(ui->checkBoxHFlip);
         ui->checkBoxVFlip->setChecked(settings.value("camera/vflip", false).toBool());
         ui->checkBoxHFlip->setChecked(settings.value("camera/hflip", false).toBool());
+        // 上次的画面参数
+        m_imageSettings.brightness = settings.value("camera/brightness", 0).toInt();
+        m_imageSettings.contrast = settings.value("camera/contrast", 0).toInt();
+        m_imageSettings.saturation = settings.value("camera/saturation", 0).toInt();
+        m_imageSettings.jpegQuality = settings.value("camera/jpegQuality", 15).toInt();
+        m_imageSettings.wbMode = settings.value("camera/wbMode", 0).toInt();
+        m_imageSettings.specialEffect = settings.value("camera/specialEffect", 0).toInt();
+        m_imageSettings.colorbar = settings.value("camera/colorbar", false).toBool();
     }
 }
 
@@ -669,6 +686,13 @@ void MainWindow::saveUiSettings()
     settings.setValue("camera/resolutionIndex", ui->comboResolution->currentIndex());
     settings.setValue("camera/vflip", ui->checkBoxVFlip->isChecked());
     settings.setValue("camera/hflip", ui->checkBoxHFlip->isChecked());
+    settings.setValue("camera/brightness", m_imageSettings.brightness);
+    settings.setValue("camera/contrast", m_imageSettings.contrast);
+    settings.setValue("camera/saturation", m_imageSettings.saturation);
+    settings.setValue("camera/jpegQuality", m_imageSettings.jpegQuality);
+    settings.setValue("camera/wbMode", m_imageSettings.wbMode);
+    settings.setValue("camera/specialEffect", m_imageSettings.specialEffect);
+    settings.setValue("camera/colorbar", m_imageSettings.colorbar);
     settings.sync(); // 立刻落盘，避免程序被强杀时丢
 }
 
@@ -744,4 +768,24 @@ void MainWindow::closeEvent(QCloseEvent *event)
         return;
     }
     deactivateCurrentSource(ICameraSource::DeactivateReason::AppShutdown);
+}
+
+void MainWindow::on_btnImageSettings_clicked()
+{
+    if(!m_currentSource)
+    {
+        return;
+    }
+
+    ImageSettingsDialog dialog(this);
+    dialog.setValues(m_imageSettings);
+    dialog.setCapabilities(m_currentSource->supportedSettings());
+
+    connect(&dialog, &ImageSettingsDialog::applyRequested, this, [this](const CameraSettings &values)
+            {
+                m_imageSettings = values;
+                requestSettings(); //整组下发
+            });
+
+    dialog.exec();
 }

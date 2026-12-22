@@ -1,7 +1,7 @@
 # CamVision 摄像头通信协议规范
 
 **文档名称：** CamVision Camera Communication Protocol Specification  
-**协议版本：** V2.0（串口数据包新增 CRC16 校验）  
+**协议版本：** V2.1（串口包 CRC16 校验 + 相机画面参数设置）  
 **设备平台：** ESP32-S3 + OV2640  
 **上位机平台：** Qt / C++  
 **设备端通信方式：** UART Serial、WiFi HTTP  
@@ -138,7 +138,7 @@ Magic 由 3 字节固定前缀 `CAM` 加 1 字节版本号组成，第 4 个字�
 | 1 | Capture | N | 单张抓拍 JPEG 数据 |
 | 2 | Stream | N | 视频流 JPEG 数据 |
 | 3 | ControlAck | 0 | 控制命令确认 |
-| 4 | SettingsResult | 4 | 摄像头参数设置结果 |
+| 4 | SettingsResult | 11 | 摄像头参数设置结果（兼容旧版 4 字节，见 2.6.4） |
 
 ### 2.2.4 ID 字段
 
@@ -486,35 +486,51 @@ ID = 0
 
 该数据包与图像数据包分离，避免普通文本响应干扰串口图像二进制协议。
 
+一次 `SETTINGS` 请求的参数按组**原子应用**：任一项校验失败或应用失败，设备端回滚到修改前的参数并返回失败状态码。
+
 ### 2.6.2 请求命令格式
 
-PC 发送：
+PC 发送（完整格式，共 11 个参数）：
 
 ```text
-SETTINGS <requestId> <size> <verticalFlip> <horizontalFlip>\n
+SETTINGS <requestId> <size> <verticalFlip> <horizontalFlip> <brightness> <contrast> <saturation> <jpegQuality> <wbMode> <specialEffect> <colorbar>\n
 ```
 
 参数定义：
 
-| 参数 | 说明 | 可选值 |
-|---|---|---|
+| 参数 | 说明 | 取值范围 |
+|---|---|---:|
 | requestId | 请求编号 | 1 ~ 4294967295 |
 | size | 图像分辨率 | QQVGA / QVGA / VGA |
 | verticalFlip | 垂直翻转 | 0 / 1 |
 | horizontalFlip | 水平翻转 | 0 / 1 |
+| brightness | 亮度 | -2 ~ 2 |
+| contrast | 对比度 | -2 ~ 2 |
+| saturation | 饱和度 | -2 ~ 2 |
+| jpegQuality | JPEG 质量（数值越小画质越好） | 0 ~ 63，默认 15 |
+| wbMode | 白平衡模式 | 0 ~ 4（见 2.6.8） |
+| specialEffect | 特效 | 0 ~ 6（见 2.6.8） |
+| colorbar | 彩条测试 | 0 / 1 |
+
+> **不包含 sharpness（锐度）参数。** ESP32 官方 esp32-camera 驱动的 OV2640 实现中 `set_sharpness()` 是空实现（直接返回 -1），该参数无法生效，已从设备端和上位机代码中移除。
 
 示例：
 
 ```text
-SETTINGS 1001 VGA 0 1
+SETTINGS 1001 VGA 0 1 0 0 0 15 0 0 0
 ```
 
-含义：
+含义：请求编号 1001，分辨率 VGA，垂直翻转关闭，水平翻转开启；亮度/对比度/饱和度均为 0；JPEG 质量 15，白平衡模式 0，特效 0，彩条关闭。
 
-- 请求编号：1001。
-- 分辨率：VGA。
-- 垂直翻转：关闭。
-- 水平翻转：开启。
+**字段数兼容规则**：设备端按字段数兼容三种写法；未给出的参数沿用传感器当前值、不做修改：
+
+| 字段数 | 格式 | 说明 |
+|---:|---|---|
+| 4 | `SETTINGS <id> <size> <v> <h>` | 仅分辨率 + 翻转（V1 旧格式，仍兼容） |
+| 7 | `SETTINGS <id> <size> <v> <h> <brightness> <contrast> <saturation>` | 分辨率 + 翻转 + 亮度/对比度/饱和度 |
+| 11 | 完整格式 | 全部参数 |
+
+**参数校验**：brightness / contrast / saturation ∈ [-2, 2]，jpegQuality ∈ [0, 63]，wbMode ∈ [0, 4]，specialEffect ∈ [0, 6]，colorbar ∈ {0, 1}。任一项非法即整组拒绝，返回 Status = 1，不会应用任何参数。
 
 ### 2.6.3 分辨率枚举
 
@@ -526,24 +542,35 @@ SETTINGS 1001 VGA 0 1
 
 ### 2.6.4 响应数据包格式
 
-| 字段 | 长度 | 内容 |
-|---|---:|---|
-| Magic | 4 Bytes | CAM0 |
-| Type | 1 Byte | 0x04 |
-| ID | 4 Bytes | 请求编号 |
-| Length | 4 Bytes | 固定 4 |
-| Status | 1 Byte | 设置状态 |
-| Size | 1 Byte | 分辨率 |
-| VFlip | 1 Byte | 垂直翻转 |
-| HMirror | 1 Byte | 水平翻转 |
+Payload 固定为 11 Bytes，字段顺序如下：
 
-Payload 长度固定为 4 Bytes。
+| 偏移 | 字段 | 长度 | 类型 | 内容 |
+|---:|---|---:|---|---|
+| 0 | Status | 1 Byte | uint8 | 设置状态（见 2.6.5） |
+| 1 | Size | 1 Byte | uint8 | 分辨率：0=QQVGA 1=QVGA 2=VGA |
+| 2 | VFlip | 1 Byte | uint8 | 垂直翻转：0/1 |
+| 3 | HMirror | 1 Byte | uint8 | 水平翻转：0/1 |
+| 4 | Brightness | 1 Byte | int8 | 亮度，-2 ~ 2 |
+| 5 | Contrast | 1 Byte | int8 | 对比度，-2 ~ 2 |
+| 6 | Saturation | 1 Byte | int8 | 饱和度，-2 ~ 2 |
+| 7 | JpegQuality | 1 Byte | uint8 | JPEG 质量，0 ~ 63 |
+| 8 | WbMode | 1 Byte | uint8 | 白平衡模式，0 ~ 4 |
+| 9 | SpecialEffect | 1 Byte | uint8 | 特效，0 ~ 6 |
+| 10 | Colorbar | 1 Byte | uint8 | 彩条：0/1 |
+
+- 有符号字段（Brightness / Contrast / Saturation）为 8 位二补码（如 -1 在线上为 `0xFF`）。
+- **没有 Sharpness 字段**（原因见 2.6.2）。
+- 只有 Status = Success 时，其余字段才是设备确认值；Status ≠ 0 时其余字段为 0，不可作为可信状态。
+- 外层的 Magic / Type / ID / Length 与通用格式相同（V2 时 CRC16 覆盖 Type..Payload，见 2.2.7）。
 
 完整数据包长度：
 
 ```text
-13 + 4 = 17 Bytes
+V1（CAM0）：13 + 11 = 24 Bytes
+V2（CAM1）：13 + 11 + 2(CRC16) = 26 Bytes
 ```
+
+**旧固件兼容**：旧固件的 Payload 只有 4 Bytes（Status、Size、VFlip、HMirror）。上位机按 `payload.size()` 判断：`>= 4` 时取前 4 个字段，`>= 7` 时再取 Brightness / Contrast / Saturation，`>= 11` 时取全部字段；字段不足时其余值保留请求值或当前确认值，不能越界读取。
 
 ### 2.6.5 Status 状态码
 
@@ -556,38 +583,51 @@ Payload 长度固定为 4 Bytes。
 
 ### 2.6.6 响应示例
 
-假设：
+假设（V2 完整格式）：
 
 ```text
 Request ID = 1001
-Status = 0
-Size = 2
+Status = 0 (Success)
+Size = 2 (VGA)
 VFlip = 0
 HMirror = 1
+Brightness = -1
+Contrast = 0
+Saturation = 1
+JpegQuality = 15
+WbMode = 1
+SpecialEffect = 0
+Colorbar = 0
 ```
 
-响应数据：
+响应数据（V2 / CAM1，含 CRC16）：
 
 ```text
-43 41 4D 30
-04
-E9 03 00 00
-04 00 00 00
-00 02 00 01
+43 41 4D 31             Magic = "CAM1"
+04                      Type = 4 SettingsResult
+E9 03 00 00             ID = 1001
+0B 00 00 00             Length = 11
+00 02 00 01 FF 00 01 0F 01 00 00   Payload（11 Bytes）
+E7 EC                   CRC16 = 0xECE7（小端）
 ```
 
-字段解释：
+Payload 字段解释：
 
 ```text
-43 41 4D 30   Magic
-04            Type
-E9 03 00 00   Request ID = 1001
-04 00 00 00   Payload Length = 4
 00            Status = Success
 02            Size = VGA
 00            VFlip = 0
 01            HMirror = 1
+FF            Brightness = -1
+00            Contrast = 0
+01            Saturation = 1
+0F            JpegQuality = 15
+01            WbMode = 1
+00            SpecialEffect = 0
+00            Colorbar = 0
 ```
+
+> CRC16 由 `Type + ID + Length + Payload` 共 9 + 11 = 20 Bytes 计算得出（0xECE7，小端写入为 E7 EC）。
 
 ### 2.6.7 异常处理说明
 
@@ -599,6 +639,36 @@ E9 03 00 00   Request ID = 1001
 | 摄像头参数应用失败 | 有效请求编号 | 3 |
 
 当命令格式错误或请求编号无法识别时，设备端使用保留编号 0 返回错误响应。
+
+### 2.6.8 附加参数枚举
+
+**白平衡模式 wbMode**
+
+| 值 | 名称 |
+|---:|---|
+| 0 | Auto（自动） |
+| 1 | Sunny（晴天） |
+| 2 | Cloudy（阴天） |
+| 3 | Office（办公室） |
+| 4 | Home（室内） |
+
+**特效 specialEffect**
+
+| 值 | 名称 |
+|---:|---|
+| 0 | None（无） |
+| 1 | Negative（负片） |
+| 2 | Grayscale（黑白） |
+| 3 | Red Tint（偏红） |
+| 4 | Green Tint（偏绿） |
+| 5 | Blue Tint（偏蓝） |
+| 6 | Sepia（褐色怀旧） |
+
+**colorbar**：0 = 关闭，1 = 输出测试彩条（用于验证图像通路，不依赖镜头）。
+
+**jpegQuality**：0 ~ 63，数值越小画质越好、数据量越大；固件默认 15。
+
+**亮度 / 对比度 / 饱和度**：-2 ~ 2 的整数，0 为默认值。
 
 ---
 
@@ -701,17 +771,21 @@ STREAM_KEEPALIVE\n
 
 ## 3.8 SETTINGS 命令
 
-请求：
+请求（完整格式，11 个参数）：
 
 ```text
-SETTINGS 1001 VGA 0 1\n
+SETTINGS 1001 VGA 0 1 0 0 0 15 0 0 0\n
 ```
+
+字段顺序：`requestId size verticalFlip horizontalFlip brightness contrast saturation jpegQuality wbMode specialEffect colorbar`，字段含义、取值范围与兼容格式详见 2.6.2。
 
 响应：
 
 ```text
 Type = 4
-Payload = Status + Size + VFlip + HMirror
+Payload = Status(1) + Size(1) + VFlip(1) + HMirror(1) + Brightness(1) + Contrast(1)
+        + Saturation(1) + JpegQuality(1) + WbMode(1) + SpecialEffect(1) + Colorbar(1)
+共 11 Bytes，详见 2.6.4
 ```
 
 ---
@@ -1113,7 +1187,10 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 | Type 1 | Capture | 单张抓拍 |
 | Type 2 | Stream | 连续视频流 |
 | Type 3 | ControlAck | 控制确认 |
-| Type 4 | SettingsResult | 参数设置结果 |
+| Type 4 | SettingsResult | 参数设置结果（Payload 11 Bytes） |
+| SETTINGS 完整字段数 | 11 | id size vflip hflip brightness contrast saturation jpegQuality wbMode specialEffect colorbar |
+| SETTINGS 兼容字段数 | 4 / 7 / 11 | 4=分辨率+翻转；7=再加亮度/对比度/饱和度；11=完整 |
+| 图像参数范围 | 亮度/对比度/饱和度 -2~2 | int8 二补码 |
 | Serial Stream Interval | 100 ms | 串口视频流调度间隔 |
 | HTTP Stream Interval | 30 ms | HTTP 视频流调度间隔 |
 | Stream Lease Timeout | 3000 ms | 串口视频流租约超时 |
@@ -1150,7 +1227,7 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 | 1 | FrameParser 类型白名单 | 必须增加 SettingsResult = 4 |
 | 2 | 帧类型名称映射 | 必须支持 Type 4 |
 | 3 | 业务层分发 | 必须增加 SettingsResult 处理 |
-| 4 | SettingsResult Payload | 必须校验长度为 4 |
+| 4 | SettingsResult Payload | 长度固定 11 Bytes（兼容旧版 4 / 7 Bytes）；Brightness / Contrast / Saturation 为 int8，须按二补码解析 |
 | 5 | 请求响应匹配 | 使用 ID 匹配 requestId |
 | 6 | 串口整数解析 | 必须按照小端解析 |
 | 7 | HTTP Boundary | 解析时需要补充 `--` |
@@ -1181,6 +1258,7 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 |---|---|---|
 | V1.0 | 2026-11-22 | 根据当前 ESP32-S3 设备端代码整理串口及 HTTP 通信协议 |
 | V2.0 | 2026-12-03 | 串口包新增 CRC16（CRC-16/CCITT-FALSE）校验：Magic 版本位改为 `CAM0`/`CAM1`，新增 2.2.7、2.2.8 两节，补充帧号计数规则与 PING 就绪握手用法 |
+| V2.1 | 2026-12-21 | 新增相机画面参数设置协议：`SETTINGS` 命令扩展亮度、对比度、饱和度、JPEG 质量、白平衡模式、特效、彩条；`SettingsResult` Payload 由 4 字节扩为 11 字节（含 4/7/11 字段兼容规则与 2.6.8 枚举）。因 ESP32 官方 OV2640 驱动的 `set_sharpness()` 为空实现，不设锐度参数 |
 
 **文档结束**
 

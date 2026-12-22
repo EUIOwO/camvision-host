@@ -421,7 +421,7 @@ void HttpCameraSource::onReplyFinished(QNetworkReply *reply)
 
         setState(SourceState::Ready);
         updateStatus(QStringLiteral("Online"));
-        emit frameReady(image);
+        deliverFrame(image);
         emit fpsUpdated(m_fpsCounter.addFrame());
         return;
     }
@@ -643,7 +643,7 @@ void HttpCameraSource::publishJpegFrame(const QByteArray &jpeg, quint32 frameId)
 
     setState(SourceState::Streaming);
     updateStatus(QStringLiteral("Streaming"));
-    emit frameReady(image);
+    deliverFrame(image);
     emit fpsUpdated(m_fpsCounter.addFrame());
 
     Logger::instance().debug(QString("[HTTP 相机] 收到视频帧 id=%1 bytes=%2").arg(frameId).arg(jpeg.size()));

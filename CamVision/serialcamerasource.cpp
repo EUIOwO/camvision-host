@@ -158,11 +158,6 @@ void SerialCameraSource::finishSettings(const SettingResult &result)
     emit settingFinished(requestId, result);
 }
 
-void SerialCameraSource::setFrameQueue(BoundedQueue<QImage> *queue)
-{
-    m_frameQueue = queue;
-}
-
 void SerialCameraSource::startReconnect(const QString &statusText)
 {
     if (m_manualStop)
@@ -967,15 +962,7 @@ void SerialCameraSource::publishFrame(const QByteArray &frameData, quint32 frame
         return;
     }
 
-    if (m_frameQueue)
-    {
-        // 队列满会丢弃最旧帧并计数；QImage是隐式共享的，push只增加引用计数
-        m_frameQueue->push(image);
-    }
-    else
-    {
-        emit frameReady(image); // 没队列时退回老路径
-    }
+    deliverFrame(image);
     emit fpsUpdated(m_fpsCounter.addFrame());
 
     setState(streamingFrame ? SourceState::Streaming : SourceState::Ready);

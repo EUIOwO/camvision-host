@@ -107,7 +107,10 @@ public:
         deactivate(DeactivateReason::Disconnect);
     }
 
-    virtual void setFrameQueue(BoundedQueue<QImage> *) {}
+    void setFrameQueue(BoundedQueue<QImage> *queue) 
+    {
+        m_frameQueue = queue;
+    }
 public slots:
     // 统一接收设置请求，未配置的源明确拒绝，不能静默假装成功。
     virtual void applySettings(const CameraSettings &settings, quint64 requestId)
@@ -147,8 +150,22 @@ protected:
         emit stateChanged(state);
     }
 
+    void deliverFrame(const QImage &image)
+    {
+        if(m_frameQueue)
+        {
+            m_frameQueue->push(image);
+        }
+        else
+        {
+            emit frameReady(image);
+        }
+    }
+    
+
 protected:
     SourceState m_state = SourceState::Idle;
+    BoundedQueue<QImage> *m_frameQueue = nullptr;//UI持有，只读指针
 };
 // 注册跨线程队列要排队的类型
 Q_DECLARE_METATYPE(ICameraSource::DeactivateReason)

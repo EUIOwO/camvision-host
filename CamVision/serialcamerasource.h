@@ -70,8 +70,6 @@ private:
     //所有设置结束结果统一收尾，确保清理状态后再通知UI
     void finishSettings(const SettingResult &result);
 
-    void setFrameQueue(BoundedQueue<QImage> *queue) override;
-
     bool m_initialized = false;
 
     QString m_portName;
@@ -121,8 +119,6 @@ private:
     DeactivateReason m_deactivateReason = DeactivateReason::Disconnect;
 
     SequenceTracker m_frameSequence;
-
-    BoundedQueue<QImage> *m_frameQueue = nullptr;//UI持有，只读指针
 };
 
 #endif // SERIALCAMERASOURCE_H

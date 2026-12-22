@@ -56,6 +56,8 @@ private slots:
     void pullLatestFrame();
     void on_btnImageSettings_clicked();
 
+    
+
 protected:
     void closeEvent(QCloseEvent *event) override;
 

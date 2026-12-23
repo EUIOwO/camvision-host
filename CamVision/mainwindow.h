@@ -71,6 +71,7 @@ private:
     QDockWidget *m_logDock = nullptr;
     QPlainTextEdit *m_logView = nullptr;
     QThread *m_serialThread = nullptr;
+    QThread *m_httpThread = nullptr;
     QTimer *m_frameTimer = nullptr;
 
     void bindSource(ICameraSource *source);

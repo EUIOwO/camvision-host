@@ -43,13 +43,8 @@ namespace
 
 }
 HttpCameraSource::HttpCameraSource(QObject *parent)
-    : ICameraSource(parent), m_endpoint(QString::fromLatin1(kDefaultHttpEndpoint)), m_network(new QNetworkAccessManager(this)), m_stallTimer(new QTimer(this)), m_reconnectTimer(new QTimer(this))
+    : ICameraSource(parent), m_endpoint(QString::fromLatin1(kDefaultHttpEndpoint))
 {
-    m_stallTimer->setSingleShot(true);
-    m_reconnectTimer->setSingleShot(true);
-
-    connect(m_stallTimer, &QTimer::timeout, this, &HttpCameraSource::onStallTimeOut);
-    connect(m_reconnectTimer, &QTimer::timeout, this, &HttpCameraSource::onReconnecTimeOut);
 }
 
 ICameraSource::SourceType HttpCameraSource::sourceType() const
@@ -138,7 +133,7 @@ void HttpCameraSource::deactivate(ICameraSource::DeactivateReason reason)
 
     const bool keepSourceReady = reason == DeactivateReason::StopStreaming;
 
-    if(keepSourceReady)
+    if (keepSourceReady)
     {
         updateStatus(QStringLiteral("HTTP 视频流已停止"));
         setState(SourceState::Ready);
@@ -149,8 +144,46 @@ void HttpCameraSource::deactivate(ICameraSource::DeactivateReason reason)
         setState(SourceState::Idle);
     }
 
-    //true表示本地 Reply 已终止并清理，不代表设备返回了应用层 ACK
+    // true表示本地 Reply 已终止并清理，不代表设备返回了应用层 ACK
     emit deactivationFinished(reason, true);
+}
+
+void HttpCameraSource::initInThread()
+{
+    m_network = new QNetworkAccessManager(this);
+    m_stallTimer = new QTimer(this);
+    m_reconnectTimer = new QTimer(this);
+    m_stallTimer->setSingleShot(true);
+    m_reconnectTimer->setSingleShot(true);
+
+    connect(m_stallTimer, &QTimer::timeout, this, &HttpCameraSource::onStallTimeOut);
+    connect(m_reconnectTimer, &QTimer::timeout, this, &HttpCameraSource::onReconnecTimeOut);
+
+    m_statsTimer = new QTimer(this);
+    m_statsTimer->setInterval(1000);
+    connect(m_statsTimer, &QTimer::timeout, this, [this]()
+            {
+        if(!m_streaming)
+        {
+            return;
+        }
+
+        SourceStats s;
+        s.framesParsed = m_framesParsed;
+        s.sequenceLost = m_sequenceLost;
+        s.duplicates = m_duplicates;
+        s.rebases = m_rebases;
+        s.fps = m_fpsCounter.currentFps();
+
+        if (m_frameQueue)
+        {
+            s.queueDropped = m_frameQueue->dropped();
+            s.queueSize = m_frameQueue->size();
+            s.queueCapacity = m_frameQueue->capacity();
+        }
+
+        emit statsUpdated(s); });
+    m_statsTimer->start();
 }
 
 // 对端点进行统一化处理
@@ -607,7 +640,7 @@ void HttpCameraSource::publishJpegFrame(const QByteArray &jpeg, quint32 frameId)
             if (delta > 1 && delta < 0x80000000u)
             {
                 const quint32 missingFrames = delta - 1;
-
+                m_sequenceLost += missingFrames;
                 Logger::instance().warning(
                     QString("[HTTP 相机] 检测到丢帧：缺少 %1 帧，%2 -> %3")
                         .arg(missingFrames)
@@ -616,11 +649,13 @@ void HttpCameraSource::publishJpegFrame(const QByteArray &jpeg, quint32 frameId)
             }
             else if (delta == 0)
             {
+                ++m_duplicates;
                 Logger::instance().warning(
                     QString("[HTTP 相机] 检测到重复帧：frameId=%1").arg(frameId));
             }
             else
             {
+                ++m_rebases;
                 Logger::instance().info(
                     QString("[HTTP 相机] 帧号回退或重置：%1 -> %2")
                         .arg(m_lastFrameId)
@@ -641,6 +676,7 @@ void HttpCameraSource::publishJpegFrame(const QByteArray &jpeg, quint32 frameId)
         return;
     }
 
+    ++m_framesParsed;
     setState(SourceState::Streaming);
     updateStatus(QStringLiteral("Streaming"));
     deliverFrame(image);

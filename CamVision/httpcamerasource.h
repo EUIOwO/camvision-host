@@ -29,6 +29,8 @@ public:
     void startStream() override;
     void deactivate(DeactivateReason reason) override;
 
+    void initInThread();
+
 private:
     enum class RequestMode
     {
@@ -60,7 +62,6 @@ private:
 
     void updateStatus(const QString &text);
 
-private:
     QString m_endpoint;
     QString m_lastStatusText;
 
@@ -79,6 +80,13 @@ private:
 
     bool m_hasLastFrameId = false;
     quint32 m_lastFrameId = 0;
+
+    /*统计成员*/
+    QTimer *m_statsTimer = nullptr;//1s统计一次
+    quint64 m_framesParsed = 0;       // 成功解码的视频帧数
+    quint64 m_sequenceLost = 0;       // 帧号缺口累计
+    quint64 m_duplicates = 0;         // 重复帧累计
+    quint64 m_rebases = 0;            // 帧号回退/重置累计
 
     FpsCounter m_fpsCounter;
 };

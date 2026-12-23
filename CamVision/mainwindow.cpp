@@ -47,7 +47,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     m_serialThread->start();
 
-    m_httpSource = new HttpCameraSource(this);
+    m_httpThread = new QThread(this);
+    m_httpSource = new HttpCameraSource();
+    m_httpSource->moveToThread(m_httpThread);
+
+    connect(m_httpThread, &QThread::started, m_httpSource, &HttpCameraSource::initInThread);
+    connect(m_httpThread, &QThread::finished, m_httpSource, &QObject::deleteLater);
+
+    m_httpThread->start();
 
     connect(ui->comboSourceType, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &MainWindow::onSourceTypeChanged);
     connect(ui->checkBoxVFlip, &QCheckBox::toggled, this, &MainWindow::requestSettings);
@@ -76,6 +83,12 @@ MainWindow::~MainWindow()
     {
         m_serialThread->quit();
         m_serialThread->wait(); // 线程等待避免对象在线程销毁后仍收到事件
+    }
+
+    if (m_httpThread)
+    {
+        m_httpThread->quit();
+        m_httpThread->wait(); // 线程等待避免对象在线程销毁后仍收到事件
     }
 
     Logger::instance().info("客户端关闭");
@@ -255,6 +268,10 @@ void MainWindow::bindSource(ICameraSource *source)
     }
 
     m_currentSource = source;
+
+    // 切源：丢掉上一条链路留在队列里的残帧
+    QImage drop;
+    while (m_frameQueue.take(drop, 0)) { }
 
     const quint32 caps = source ? source->supportedSettings() : 0;
     ui->btnImageSettings->setEnabled(

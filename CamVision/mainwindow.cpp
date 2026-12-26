@@ -99,7 +99,7 @@ void MainWindow::on_btnConnect_clicked()
 {
     Logger::instance().info("用户点击连接");
 
-    m_autoApplyPending = m_currentSource && m_currentSource->sourceType() == ICameraSource::SourceType::Serial;
+    m_autoApplyPending = (m_currentSource != nullptr);
 
     ui->labelStatus->setText("Connecting...");
     ui->labelStatus->setStyleSheet("color:orange;");

@@ -8,6 +8,9 @@
 #include <QStringList>
 #include <QTimer>
 #include <QUrl>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -30,6 +33,9 @@ public:
     void deactivate(DeactivateReason reason) override;
 
     void initInThread();
+
+    void applySettings(const CameraSettings &settings, quint64 requestId) override;
+    quint32 supportedSettings() const override;
 
 private:
     enum class RequestMode
@@ -62,18 +68,24 @@ private:
 
     void updateStatus(const QString &text);
 
+    void onSettingsReplyFinished(QNetworkReply *reply);
+
     QString m_endpoint;
     QString m_lastStatusText;
 
     QNetworkAccessManager *m_network = nullptr; //负责发送http请求
     QNetworkReply *m_reply = nullptr;
     RequestMode m_requestMode = RequestMode::None;
-
     QTimer *m_stallTimer = nullptr; //检测视频流是否长时间没有完整帧
     QTimer *m_reconnectTimer = nullptr; //控制异常后的自动重连
-
     QByteArray m_streamBuffer;
     QByteArray m_boundary;
+
+    QNetworkReply *m_settingReply = nullptr;
+    QTimer *m_settingsTimer = nullptr;
+    CameraSettings m_settingRequest;
+    quint64 m_settingRequestId = 0;
+    bool m_settingsPending = false;
 
     bool m_streaming = false;
     int m_reconnectAttempts = 0; //重连次数
@@ -87,6 +99,8 @@ private:
     quint64 m_sequenceLost = 0;       // 帧号缺口累计
     quint64 m_duplicates = 0;         // 重复帧累计
     quint64 m_rebases = 0;            // 帧号回退/重置累计
+
+
 
     FpsCounter m_fpsCounter;
 };

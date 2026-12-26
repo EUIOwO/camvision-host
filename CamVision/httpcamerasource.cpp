@@ -181,9 +181,83 @@ void HttpCameraSource::initInThread()
             s.queueSize = m_frameQueue->size();
             s.queueCapacity = m_frameQueue->capacity();
         }
-
         emit statsUpdated(s); });
+
+    m_settingsTimer = new QTimer(this);
+    m_settingsTimer->setSingleShot(true);
+    connect(m_settingsTimer, &QTimer::timeout, this, [this](){
+        if(!m_settingsPending || !m_settingReply)
+        {
+            return;
+        }
+        QNetworkReply *reply = m_settingReply;
+        m_settingReply = nullptr;
+        m_settingsPending = false;
+        reply->abort();
+        reply->deleteLater();
+
+        SettingResult r;
+        r.outcome = SettingOutcome::Timeout;
+        r.reason = QStringLiteral("HTTP 设置确认超时，设备实际参数未确认");
+        emit settingFinished(m_settingRequestId, r);
+    });
+
     m_statsTimer->start();
+}
+
+void HttpCameraSource::applySettings(const CameraSettings &settings, quint64 requestId)
+{
+    SettingResult r;
+    if (m_streaming)
+    {
+        r.outcome = SettingOutcome::Busy;
+        r.reason = QStringLiteral("HTTP 推流中，请先停止视频再改画面");
+        emit settingFinished(requestId, r);
+        return;
+    }
+    if (m_settingsPending)
+    {
+        r.outcome = SettingOutcome::Busy;
+        r.reason = QStringLiteral("正在处理上一次设置请求，请稍后重试");
+        emit settingFinished(requestId, r);
+        return;
+    }
+
+    const QSize resolution = settings.resolution;
+    const QString sizeName = resolution == QSize(160, 120) ? QStringLiteral("QQVGA")
+                           : resolution == QSize(320, 240) ? QStringLiteral("QVGA")
+                                                           : QStringLiteral("VGA");
+
+    QUrl url = urlForPath(QStringLiteral("api/settings"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("size"), sizeName);
+    query.addQueryItem(QStringLiteral("vflip"), settings.verticalFlip ? QStringLiteral("1") : QStringLiteral("0"));
+    query.addQueryItem(QStringLiteral("hflip"), settings.horizontalFlip ? QStringLiteral("1") : QStringLiteral("0"));
+    query.addQueryItem(QStringLiteral("brightness"), QString::number(settings.brightness));
+    query.addQueryItem(QStringLiteral("contrast"), QString::number(settings.contrast));
+    query.addQueryItem(QStringLiteral("saturation"), QString::number(settings.saturation));
+    query.addQueryItem(QStringLiteral("quality"), QString::number(settings.jpegQuality));
+    query.addQueryItem(QStringLiteral("wbMode"), QString::number(settings.wbMode));
+    query.addQueryItem(QStringLiteral("specialEffect"), QString::number(settings.specialEffect));
+    query.addQueryItem(QStringLiteral("colorbar"), settings.colorbar ? QStringLiteral("1") : QStringLiteral("0"));
+    url.setQuery(query);
+
+    m_settingRequest = settings;
+    m_settingRequestId = requestId;
+    m_settingsPending = true;
+
+    QNetworkReply *reply = m_network->get(QNetworkRequest(url));
+    m_settingReply = reply;
+    m_settingsTimer->start(3000);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]()
+            { onSettingsReplyFinished(reply); });
+}
+
+quint32 HttpCameraSource::supportedSettings() const
+{
+    return CanSetResolution | CanSetVerticalFlip | CanSetHorizontalFlip |
+               CanSetBrightness | CanSetContrast | CanSetSaturation |
+               CanSetJpegQuality | CanSetWbMode | CanSetSpecialEffect | CanSetColorbar;
 }
 
 // 对端点进行统一化处理
@@ -765,4 +839,61 @@ void HttpCameraSource::updateStatus(const QString &text)
     m_lastStatusText = text;
     emit statusChanged(text);
     Logger::instance().info(QString("[HTTP 相机] %1").arg(text));
+}
+
+void HttpCameraSource::onSettingsReplyFinished(QNetworkReply *reply)
+{
+    if(reply != m_settingReply)
+    {
+        reply->deleteLater();
+        return;
+    }
+
+    m_settingReply = nullptr;
+    m_settingsPending = false;
+    m_settingsTimer->stop();
+
+    SettingResult result;
+
+    if(reply->error() != QNetworkReply::NoError)
+    {
+        result.outcome = SettingOutcome::TransportError;
+        result.reason = QStringLiteral("HTTP 设置请求失败：%1").arg(reply->errorString());
+    }
+    else
+    {
+        QJsonParseError parseError{};
+        const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
+        if(parseError.error != QJsonParseError::NoError || !doc.isObject())
+        {
+            result.outcome = SettingOutcome::Rejected;
+            result.reason = QStringLiteral("HTTP 设置返回不是有效 JSON");
+        }
+        else
+        {
+            const QJsonObject o = doc.object();
+            const int status = o.value(QStringLiteral("status")).toInt(-1);
+            if(status == 0)
+            {
+                result.outcome = SettingOutcome::Applied;
+                result.actual = m_settingRequest;
+                const int sizeCode = o.value(QStringLiteral("size")).toInt(-1);
+                if(sizeCode == 0) result.actual.resolution = QSize(160, 120);
+                else if(sizeCode == 1) result.actual.resolution = QSize(320, 240);
+                else if(sizeCode == 2) result.actual.resolution = QSize(610, 480);
+
+                result.actual.verticalFlip = o.value(QStringLiteral("vflip")).toInt(m_settingRequest.verticalFlip ? 1 : 0) != 0;
+                result.actual.horizontalFlip = o.value(QStringLiteral("hflip")).toInt(m_settingRequest.horizontalFlip ? 1 : 0) != 0;
+                result.actual.brightness = o.value(QStringLiteral("brightness")).toInt(m_settingRequest.brightness);
+                result.actual.contrast = o.value(QStringLiteral("contrast")).toInt(m_settingRequest.contrast);
+                result.actual.saturation = o.value(QStringLiteral("saturation")).toInt(m_settingRequest.saturation);
+                result.actual.jpegQuality = o.value(QStringLiteral("quality")).toInt(m_settingRequest.jpegQuality);
+                result.actual.wbMode = o.value(QStringLiteral("wbMode")).toInt(m_settingRequest.wbMode);
+                result.actual.specialEffect = o.value(QStringLiteral("specialEffect")).toInt(m_settingRequest.specialEffect);
+                result.actual.colorbar = o.value(QStringLiteral("colorbar")).toInt(m_settingRequest.colorbar ? 1 : 0) != 0;
+                
+                result.reason = QStringLiteral("设置已生效");
+            }
+        }
+    }
 }

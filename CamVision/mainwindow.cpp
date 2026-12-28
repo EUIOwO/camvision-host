@@ -591,7 +591,7 @@ void MainWindow::deactivateCurrentSource(ICameraSource::DeactivateReason reason)
 // 把所有按钮可用性集中到一处
 void MainWindow::applyUiState(ICameraSource::SourceState state)
 {
-    const bool idle = (state == ICameraSource::SourceState::Idle);
+    const bool idle = (state == ICameraSource::SourceState::Idle || state == ICameraSource::SourceState::Error);
     const bool connecting = (state == ICameraSource::SourceState::Connecting);
     const bool ready = (state == ICameraSource::SourceState::Ready);
     const bool streaming = (state == ICameraSource::SourceState::Streaming);

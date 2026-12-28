@@ -13,6 +13,7 @@ namespace
 {
     const char kDefaultHttpEndpoint[] = "http://192.168.4.1"; // 默认摄像头http地址
 
+    const int kConnectTimeoutMs = 5000;                   // 连接超时时间
     const qint64 kMaxFrameBytes = 1024 * 1024;            // 限制单帧图片最大大小
     const qint64 kMaxStreamBufferBytes = 2 * 1024 * 1024; // 限制视频流缓存大小
     const int kMaxPartHeaderBytes = 8192;                 // 限制视频流中单个数据部分的请求头长度
@@ -152,11 +153,14 @@ void HttpCameraSource::initInThread()
 {
     m_network = new QNetworkAccessManager(this);
     m_stallTimer = new QTimer(this);
+    m_connectTimeoutTimer = new QTimer(this);
     m_reconnectTimer = new QTimer(this);
     m_stallTimer->setSingleShot(true);
+    m_connectTimeoutTimer->setSingleShot(true);
     m_reconnectTimer->setSingleShot(true);
 
     connect(m_stallTimer, &QTimer::timeout, this, &HttpCameraSource::onStallTimeOut);
+    connect(m_connectTimeoutTimer, QTimer::timeout, this, &HttpCameraSource::onConnectTimeout);
     connect(m_reconnectTimer, &QTimer::timeout, this, &HttpCameraSource::onReconnecTimeOut);
 
     m_statsTimer = new QTimer(this);
@@ -208,13 +212,6 @@ void HttpCameraSource::initInThread()
 void HttpCameraSource::applySettings(const CameraSettings &settings, quint64 requestId)
 {
     SettingResult r;
-    if (m_streaming)
-    {
-        r.outcome = SettingOutcome::Busy;
-        r.reason = QStringLiteral("HTTP 推流中，请先停止视频再改画面");
-        emit settingFinished(requestId, r);
-        return;
-    }
     if (m_settingsPending)
     {
         r.outcome = SettingOutcome::Busy;
@@ -329,6 +326,8 @@ void HttpCameraSource::startCaptureRequest()
     connect(reply, &QNetworkReply::finished, this, [this, reply]()
             { onReplyFinished(reply); });
 
+    m_connectTimeoutTimer->start(kConnectTimeoutMs);
+
     Logger::instance().debug(QString("[HTTP 相机] GET %1").arg(request.url().toString()));
 }
 
@@ -369,6 +368,8 @@ void HttpCameraSource::StartStreamRequest()
 // 中止当前请求
 void HttpCameraSource::abortCurrentRequest()
 {
+    m_connectTimeoutTimer->stop();
+
     if (!m_reply)
     {
         m_requestMode = RequestMode::None;
@@ -489,6 +490,7 @@ void HttpCameraSource::onReplyFinished(QNetworkReply *reply)
         // 清理请求状态
         m_reply = nullptr;                 // 清理当前Reply指针
         m_requestMode = RequestMode::None; // 将请求模式重置为空闲状态
+        m_connectTimeoutTimer->stop();     // 停止当前连接超时计时器
         reply->deleteLater();              // 安排Reply对象延迟销毁
 
         // 判断网络是否出错，如果网络错误不等于NoError，就认为抓拍失败
@@ -767,6 +769,22 @@ void HttpCameraSource::onStallTimeOut()
     }
 
     failStream(QStringLiteral("超过规定时间未收到完整 HTTP 视频帧"));
+}
+
+void HttpCameraSource::onConnectTimeout()
+{
+    if(m_requestMode != RequestMode::Capture)
+    {
+        return;
+    }
+
+    abortCurrentRequest();
+
+    m_fpsCounter.reset();
+    setState(SourceState::Error);
+    updateStatus(QStringLiteral("HTTP 连接超时"));
+    emit fpsUpdated(0.0);
+    emit connectionFailed(QStringLiteral("HTTP 连接超时：%1 无响应（%2 秒），请检查设备连接状态").arg(m_endpoint).arg(kConnectTimeoutMs / 1000));
 }
 
 void HttpCameraSource::onReconnecTimeOut()

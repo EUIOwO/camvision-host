@@ -62,6 +62,7 @@ private:
     void publishJpegFrame(const QByteArray &jpeg, quint32 frameId);
 
     void onStallTimeOut();
+    void onConnectTimeout();
     void onReconnecTimeOut();
     void failStream(const QString &reason, QNetworkReply *reply = nullptr);
     void scheduleReconnect(const QString &reason);
@@ -77,6 +78,7 @@ private:
     QNetworkReply *m_reply = nullptr;
     RequestMode m_requestMode = RequestMode::None;
     QTimer *m_stallTimer = nullptr; //检测视频流是否长时间没有完整帧
+    QTimer *m_connectTimeoutTimer = nullptr;
     QTimer *m_reconnectTimer = nullptr; //控制异常后的自动重连
     QByteArray m_streamBuffer;
     QByteArray m_boundary;

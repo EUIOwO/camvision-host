@@ -1,10 +1,10 @@
 # CamVision 摄像头通信协议规范
 
 **文档名称：** CamVision Camera Communication Protocol Specification  
-**协议版本：** V2.1（串口包 CRC16 校验 + 相机画面参数设置）  
+**协议版本：** V2.2（串口包 CRC16 校验 + 相机画面参数设置 + HTTP 语音播报）  
 **设备平台：** ESP32-S3 + OV2640  
 **上位机平台：** Qt / C++  
-**设备端通信方式：** UART Serial、WiFi HTTP  
+**设备端通信方式：** UART Serial、WiFi HTTP；音频输出：I2S（MAX98357A）  
 **文档状态：** 基于当前设备端代码整理
 
 ---
@@ -815,6 +815,8 @@ Payload = Status(1) + Size(1) + VFlip(1) + HMirror(1) + Brightness(1) + Contrast
 | GET | `/` | 设备状态信息 |
 | GET | `/capture` | 单张 JPEG 抓拍 |
 | GET | `/stream` | 连续 MJPEG 视频流 |
+| GET | `/api/settings` | 画面参数设置（JSON） |
+| POST | `/api/voice` | 语音 PCM 播放（ESP32 I2S → MAX98357A） |
 
 ---
 
@@ -1016,6 +1018,135 @@ HTTP MJPEG 是持续字节流，一次 `readyRead()` 不保证对应一帧完整
 
 ---
 
+## 4.5 HTTP 画面参数设置接口（/api/settings）
+
+### 4.5.1 请求格式
+
+```http
+GET /api/settings?size=QQVGA&vflip=0&hflip=0&brightness=0&contrast=0&saturation=0&quality=15&wbMode=0&specialEffect=0&colorbar=0 HTTP/1.1
+Host: <device-ip>
+```
+
+10 个 query 参数**全部必填**，缺任何一个返回 status=1。
+
+| 参数 | 取值 |
+|---|---|
+| size | QQVGA / QVGA / VGA |
+| vflip / hflip | 0 / 1 |
+| brightness / contrast / saturation | -2 ~ 2 |
+| quality | 0 ~ 63（默认 15） |
+| wbMode | 0 ~ 4 |
+| specialEffect | 0 ~ 6 |
+| colorbar | 0 / 1 |
+
+### 4.5.2 响应格式
+
+`Content-Type: application/json`
+
+成功：
+
+```json
+{"status":0,"size":0,"vflip":0,"hflip":0,"brightness":0,"contrast":0,"saturation":0,"quality":15,"wbMode":0,"specialEffect":0,"colorbar":0}
+```
+
+失败时只有 status：
+
+```json
+{"status":1}
+```
+
+| status | 含义 |
+|---:|---|
+| 0 | 已应用，后面的字段为设备确认值 |
+| 1 | 参数非法 |
+| 2 | 设备忙（保留） |
+| 3 | 应用失败，已回滚旧参数 |
+
+- HTTP 推流期间也可用（`/stream` 已是 async task，httpd 任务空闲）。
+- 固件内部与串口 SETTINGS 共用 `applySensorSettings` 和同一套范围校验。
+
+---
+
+## 4.6 HTTP 语音播报接口（/api/voice）
+
+### 4.6.1 功能
+
+上位机把 TTS 合成的语音转成 PCM，POST 给 ESP32-S3，由 I2S 输出到 MAX98357A 功放。
+
+### 4.6.2 请求格式
+
+```http
+POST /api/voice HTTP/1.1
+Host: <device-ip>
+Content-Type: application/octet-stream
+Content-Length: <N>
+
+<PCM 原始数据：有符号 16-bit 小端，单声道，16000 Hz>
+```
+
+| 项 | 约定 |
+|---|---|
+| 格式 | PCM16LE（signed int16，little-endian） |
+| 声道 | 单声道 |
+| 采样率 | 16000 Hz（32 000 字节/秒） |
+| 长度 N | 必须 > 0、为偶数，且 ≤ 160000（约 5 秒） |
+| Content-Length | 必填，即 PCM 字节数（不是 WAV 文件长度） |
+
+上位机要先把 WAV 的 44 字节头去掉再发；也可以直接发 PCM。
+
+### 4.6.3 响应格式
+
+成功（200，application/json）：
+
+```json
+{"status":0,"bytes":64000}
+```
+
+失败：
+
+```json
+{"status":1}
+```
+
+| status | 含义 |
+|---:|---|
+| 0 | 播放完成 |
+| 1 | 请求非法（无 Content-Length / 长度 0 或奇数 / 超过上限 / 接收失败） |
+| 2 | 设备正忙（上一条语音还在播放） |
+| 3 | I2S 写入失败 |
+
+### 4.6.4 行为约定
+
+- 播放期间再有 `/api/voice` 请求 → 立即返回 status=2。
+- httpd 只有一个任务：接收 + 写 I2S 期间其它 HTTP 请求要排队到播放结束（`/stream` 是 async task，不受影响，画面继续）。
+- 语音长度控制在 5 秒以内；一次只播一条。
+- 设备端 I2S：`i2s_std`，16 kHz / 16-bit / mono；BCLK=GPIO40，WS=GPIO41，DOUT=GPIO42。
+
+### 4.6.5 示例
+
+```powershell
+# 16kHz/16bit/mono 的纯 PCM 文件（无 WAV 头）
+curl.exe -X POST -H "Content-Type: application/octet-stream" `
+  --data-binary "@voice.pcm" http://192.168.4.1/api/voice
+```
+
+### 4.6.6 接线（ESP32-S3-CAM GOOUUU v1.5 → MAX98357A）
+
+| MAX98357A | ESP32-S3 | 备注 |
+|---|---|---|
+| VIN | 5V | 2.5–5.5V；接左侧排针底部 5V |
+| GND | GND | 与 ESP32 共地 |
+| BCLK | GPIO40 | I2S bit clock |
+| LRC | GPIO41 | I2S word select（= WS） |
+| DIN | GPIO42 | 接 ESP32 的 I2S DOUT |
+| GAIN | 悬空 | 默认 9 dB |
+| SD | 悬空 | 板上自带上拉，默认使能 |
+
+- 摄像头占用：4,5,6,7,8,9,10,11,12,13,15,16,17,18；PSRAM：33–37；启动脚：0,3,45,46；USB：19,20 → **不要用**。
+- 喇叭接模块白色 J1 插座（板载 TP1 +、TP2 −）。
+
+---
+
 # 5. 通信资源与互斥规则
 
 ## 5.1 摄像头占用规则
@@ -1040,7 +1171,9 @@ HTTP MJPEG 是持续字节流，一次 `readyRead()` 不保证对应一帧完整
 | 串口 STREAM_ON | 保持开启状态 | 拒绝执行 |
 | HTTP /capture | 返回 409 | 返回 409 |
 | HTTP /stream | 返回 409 | 返回 409 |
-| SETTINGS | 当前代码允许 | 返回 Status 2 |
+| 串口 SETTINGS | 允许 | 允许（异步推流后，g_cameraLock 保护） |
+| HTTP /api/settings | 允许 | 允许（异步推流后） |
+| HTTP /api/voice | 允许 | 允许（httpd 在语音时长内被占用） |
 | STREAM_OFF | 停止串口流 | 可请求停止 HTTP 流 |
 
 说明：
@@ -1199,7 +1332,13 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 | HTTP Port | 80 | HTTP 服务端口 |
 | HTTP Capture | /capture | 单帧抓拍接口 |
 | HTTP Stream | /stream | MJPEG 视频流接口 |
+| HTTP Settings | /api/settings | 画面参数设置（JSON） |
+| HTTP Voice | /api/voice | 语音 PCM 播放（POST） |
 | MJPEG Boundary | camvisionframe | 视频帧分隔标识 |
+| Voice Sample Rate | 16000 Hz | 语音 PCM 采样率 |
+| Voice Format | PCM16 LE mono | 语音 PCM 编码 |
+| Voice Max Bytes | 160000 | 单次语音上限（约 5 秒） |
+| I2S Pins | BCLK=GPIO40 / LRC=GPIO41 / DIN=GPIO42 | ESP32-S3 → MAX98357A |
 
 ---
 
@@ -1238,6 +1377,7 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 | 12 | CRC 校验范围 | 只校验 Type..Payload，不含 Magic |
 | 13 | CRC 失败处理 | 丢 1 字节重新同步，不能清空缓冲 |
 | 14 | 双版本共存 | V1 帧必须仍能正常解析并单独计数 |
+| 15 | HTTP 语音接口 | `POST /api/voice`：Content-Length = PCM 字节数（≤160000，偶数），PCM16LE / 16 kHz / 单声道；成功 `{"status":0,"bytes":N}` |
 
 ## 8.3 版本维护建议
 
@@ -1259,6 +1399,7 @@ HTTP MJPEG 数据不能交给串口 `FrameParser` 解析，因为两者的封装
 | V1.0 | 2026-11-22 | 根据当前 ESP32-S3 设备端代码整理串口及 HTTP 通信协议 |
 | V2.0 | 2026-12-03 | 串口包新增 CRC16（CRC-16/CCITT-FALSE）校验：Magic 版本位改为 `CAM0`/`CAM1`，新增 2.2.7、2.2.8 两节，补充帧号计数规则与 PING 就绪握手用法 |
 | V2.1 | 2026-12-21 | 新增相机画面参数设置协议：`SETTINGS` 命令扩展亮度、对比度、饱和度、JPEG 质量、白平衡模式、特效、彩条；`SettingsResult` Payload 由 4 字节扩为 11 字节（含 4/7/11 字段兼容规则与 2.6.8 枚举）。因 ESP32 官方 OV2640 驱动的 `set_sharpness()` 为空实现，不设锐度参数 |
+| V2.2 | 2026-12-30 | 新增 `POST /api/voice` HTTP 语音播报接口（PCM16 16 kHz mono → ESP32 I2S → MAX98357A）；补充 `GET /api/settings` 说明；更新接口列表、互斥表（异步推流后 SETTINGS 允许）、参数汇总与 I2S 接线；新增 4.5 / 4.6 两节 |
 
 **文档结束**
 

@@ -9,6 +9,7 @@
 #include <atomic>
 #include <QSettings>
 #include <QFile>
+#include <QStyleFactory>
 
 static void messageHandler(QtMsgType type, const QMessageLogContext &, const QString &msg)
 {
@@ -49,10 +50,17 @@ int main(int argc, char *argv[])
         "qt.mime.*.debug=false"));
 
     QApplication a(argc, argv);
-    // 全局样式表（QSS 主题）
-    QFile styleFile(":/style.qss");
-    if (styleFile.open(QIODevice::ReadOnly)) {
-        a.setStyleSheet(QString::fromUtf8(styleFile.readAll()));
+    a.setStyle(QStyleFactory::create("Fusion"));
+
+    QFile qssFile(QStringLiteral(":/resources/style.qss"));
+    if (qssFile.open(QIODevice::ReadOnly | QIODevice::Text))
+    {
+        a.setStyleSheet(QString::fromUtf8(qssFile.readAll()));
+        qssFile.close();
+    }
+    else
+    {
+        qWarning("加载 :/resources/style.qss 失败");
     }
     registerMetaType();
     MainWindow w;

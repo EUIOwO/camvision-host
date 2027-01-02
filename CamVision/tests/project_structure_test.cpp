@@ -33,7 +33,7 @@ private slots:
 
 void ProjectStructureTest::mainWindowUi_hasSourceSelector()
 {
-    const QString uiText = readUtf8File(projectRoot() + "/mainwindow.ui");
+    const QString uiText = readUtf8File(projectRoot() + "/ui/mainwindow.ui");
 
     QVERIFY2(uiText.contains("name=\"comboSourceType\""),
              "mainwindow.ui 还没有链路类型下拉框 comboSourceType");
@@ -51,7 +51,7 @@ void ProjectStructureTest::proFile_includesHttpCameraSource()
 
 void ProjectStructureTest::taskList_marksUnifiedCameraSourceDone()
 {
-    const QString taskListPath = projectRoot() + "/../项目任务清单.xml";
+    const QString taskListPath = projectRoot() + "/../docs/项目任务清单.xml";
     const QString xmlText = readUtf8File(taskListPath);
 
     const QRegularExpression completedSheet(

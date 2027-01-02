@@ -19,37 +19,56 @@ DEFINES += QT_DEPRECATED_WARNINGS
 # You can also select to disable deprecated APIs only up to a certain version of Qt.
 #DEFINES += QT_DISABLE_DEPRECATED_BEFORE=0x060000    # disables all the APIs deprecated before Qt 6.0.0
 
+# 按功能分目录，所有头文件保持原名包含
+INCLUDEPATH += \
+    $$PWD/core \
+    $$PWD/protocol \
+    $$PWD/camera \
+    $$PWD/vision \
+    $$PWD/ui
+
 SOURCES += \
-    fpscounter.cpp \
-    frameparser.cpp \
-    httpcamerasource.cpp \
-    imageprocessor.cpp \
-    imagesettingsdialog.cpp \
-    logger.cpp \
     main.cpp \
-    mainwindow.cpp \
-    sequencetracker.cpp \
-    serialcamerasource.cpp \
-    voiceplayer.cpp
+    core/fpscounter.cpp \
+    core/logger.cpp \
+    protocol/frameparser.cpp \
+    protocol/sequencetracker.cpp \
+    camera/icamerasource.cpp \
+    camera/serialcamerasource.cpp \
+    camera/httpcamerasource.cpp \
+    vision/imageprocessor.cpp \
+    vision/voiceplayer.cpp \
+    ui/mainwindow.cpp \
+    ui/videowidget.cpp \
+    ui/toggleswitch.cpp \
+    ui/imagesettingsdialog.cpp \
+    ui/peopledialog.cpp \
+    ui/ledcalibrationdialog.cpp
 
 HEADERS += \
-    BoundedQueue.h \
-    camerasettings.h \
-    fpscounter.h \
-    frameparser.h \
-    httpcamerasource.h \
-    icamerasource.h \
-    imageprocessor.h \
-    imagesettingsdialog.h \
-    logger.h \
-    mainwindow.h \
-    sequencetracker.h \
-    serialcamerasource.h \
-    voiceplayer.h
+    core/BoundedQueue.h \
+    core/camerasettings.h \
+    core/fpscounter.h \
+    core/logger.h \
+    protocol/frameparser.h \
+    protocol/sequencetracker.h \
+    camera/icamerasource.h \
+    camera/serialcamerasource.h \
+    camera/httpcamerasource.h \
+    vision/imageprocessor.h \
+    vision/voiceplayer.h \
+    ui/mainwindow.h \
+    ui/videowidget.h \
+    ui/toggleswitch.h \
+    ui/imagesettingsdialog.h \
+    ui/peopledialog.h \
+    ui/ledcalibrationdialog.h
 
 FORMS += \
-    imagesettingsdialog.ui \
-    mainwindow.ui
+    ui/mainwindow.ui \
+    ui/imagesettingsdialog.ui \
+    ui/peopledialog.ui \
+    ui/ledcalibrationdialog.ui
 
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin

@@ -7,15 +7,18 @@ CONFIG -= app_bundle
 TEMPLATE = app
 TARGET = tst_frameparser
 
-INCLUDEPATH += ..
+INCLUDEPATH += \
+    .. \
+    ../core \
+    ../protocol
 
 SOURCES += \
     tst_frameparser.cpp \
-    ../frameparser.cpp \
-    ../sequencetracker.cpp
+    ../protocol/frameparser.cpp \
+    ../protocol/sequencetracker.cpp
 
 HEADERS += \
-    ../frameparser.h \
-    ../camerasettings.h \
-    ../sequencetracker.h \
-    ../boundedqueue.h
+    ../protocol/frameparser.h \
+    ../protocol/sequencetracker.h \
+    ../core/camerasettings.h \
+    ../core/BoundedQueue.h

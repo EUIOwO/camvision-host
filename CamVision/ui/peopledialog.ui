@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>PeopleDialog</class>
+ <widget class="QDialog" name="PeopleDialog">
+  <property name="geometry"><rect><x>0</x><y>0</y><width>1080</width><height>700</height></rect></property>
+  <property name="minimumSize"><size><width>900</width><height>580</height></size></property>
+  <property name="windowTitle"><string>人员管理</string></property>
+  <layout class="QVBoxLayout" name="peopleRootLayout">
+   <property name="spacing"><number>0</number></property>
+   <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property>
+   <property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+   <item>
+    <widget class="QFrame" name="dialogHead">
+     <property name="minimumSize"><size><width>0</width><height>58</height></size></property>
+     <property name="maximumSize"><size><width>16777215</width><height>58</height></size></property>
+     <layout class="QHBoxLayout" name="peopleHeadLayout">
+      <property name="spacing"><number>12</number></property>
+      <property name="leftMargin"><number>20</number></property><property name="topMargin"><number>0</number></property>
+      <property name="rightMargin"><number>20</number></property><property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QLabel" name="labelPeopleTitle"><property name="text"><string>人员管理</string></property><property name="dialogTitle" stdset="0"><bool>true</bool></property></widget></item>
+      <item><widget class="QLabel" name="labelPeopleSubtitle"><property name="text"><string>本地人员库 · 特征数据不上云</string></property><property name="dialogSubtitle" stdset="0"><bool>true</bool></property></widget></item>
+      <item><spacer name="peopleHeadSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+      <item><widget class="QPushButton" name="btnDialogClose"><property name="text"><string>×</string></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="peopleBody" native="true">
+     <layout class="QHBoxLayout" name="peopleBodyLayout">
+      <property name="spacing"><number>0</number></property>
+      <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property>
+      <property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+      <item>
+       <widget class="QWidget" name="peopleListPane" native="true">
+        <property name="minimumSize"><size><width>480</width><height>0</height></size></property>
+        <layout class="QVBoxLayout" name="peopleListLayout">
+         <property name="spacing"><number>0</number></property>
+         <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property>
+         <property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+         <item>
+          <widget class="QWidget" name="listTools" native="true">
+           <layout class="QHBoxLayout" name="listToolsLayout">
+            <property name="spacing"><number>8</number></property>
+            <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property>
+            <property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+            <item><widget class="QLineEdit" name="editSearch"><property name="placeholderText"><string>搜索姓名或工号</string></property></widget></item>
+            <item><widget class="QPushButton" name="btnAddPerson"><property name="text"><string>新增人员</string></property><property name="variant" stdset="0"><string>primary</string></property></widget></item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QTableWidget" name="tablePeople">
+           <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+           <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+           <property name="selectionMode"><enum>QAbstractItemView::SingleSelection</enum></property>
+           <property name="showGrid"><bool>false</bool></property>
+           <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarAsNeeded</enum></property>
+           <property name="columnCount"><number>4</number></property>
+           <row/><row/>
+           <column><property name="text"><string>人员</string></property></column>
+           <column><property name="text"><string>工号</string></property></column>
+           <column><property name="text"><string>样本</string></property></column>
+           <column><property name="text"><string>状态</string></property></column>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QWidget" name="enrollPane" native="true">
+        <layout class="QVBoxLayout" name="enrollLayout">
+         <property name="spacing"><number>12</number></property>
+         <property name="leftMargin"><number>22</number></property><property name="topMargin"><number>22</number></property>
+         <property name="rightMargin"><number>22</number></property><property name="bottomMargin"><number>22</number></property>
+         <item><widget class="QLabel" name="labelEnrollTitle"><property name="text"><string>人员信息 · 人脸样本</string></property><property name="dialogH3" stdset="0"><bool>true</bool></property></widget></item>
+         <item><widget class="QLabel" name="labelEnrollHint"><property name="text"><string>建议使用 3～5 张不同角度、距离和光照条件下的清晰照片</string></property><property name="wordWrap"><bool>true</bool></property><property name="panelSub" stdset="0"><bool>true</bool></property></widget></item>
+         <item>
+          <layout class="QGridLayout" name="enrollFormGrid">
+           <property name="horizontalSpacing"><number>12</number></property>
+           <property name="verticalSpacing"><number>8</number></property>
+           <item row="0" column="0"><widget class="QLabel" name="labelPersonName"><property name="text"><string>姓名</string></property><property name="fieldLabel" stdset="0"><bool>true</bool></property></widget></item>
+           <item row="0" column="1"><widget class="QLabel" name="labelPersonNo"><property name="text"><string>工号（唯一）</string></property><property name="fieldLabel" stdset="0"><bool>true</bool></property></widget></item>
+           <item row="1" column="0"><widget class="QLineEdit" name="editPersonName"><property name="placeholderText"><string>请输入姓名</string></property></widget></item>
+           <item row="1" column="1"><widget class="QLineEdit" name="editPersonNo"><property name="placeholderText"><string>请输入工号</string></property></widget></item>
+          </layout>
+         </item>
+         <item>
+          <widget class="QFrame" name="photoDrop">
+           <property name="minimumSize"><size><width>0</width><height>155</height></size></property>
+           <layout class="QVBoxLayout" name="photoDropLayout">
+            <property name="spacing"><number>6</number></property>
+            <property name="leftMargin"><number>16</number></property><property name="topMargin"><number>14</number></property>
+            <property name="rightMargin"><number>16</number></property><property name="bottomMargin"><number>14</number></property>
+            <item><widget class="QLabel" name="labelPhotoDropIcon"><property name="text"><string>＋</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="photoDropIcon" stdset="0"><bool>true</bool></property></widget></item>
+            <item><widget class="QLabel" name="labelPhotoDropTitle"><property name="text"><string>添加人脸照片</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="photoDropTitle" stdset="0"><bool>true</bool></property></widget></item>
+            <item><widget class="QLabel" name="labelPhotoDropSub"><property name="text"><string>从文件选择，或从当前相机画面抓拍</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="photoDropSub" stdset="0"><bool>true</bool></property></widget></item>
+            <item>
+             <layout class="QHBoxLayout" name="photoDropButtons">
+              <item><spacer name="photoBtnSpacerL"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+              <item><widget class="QPushButton" name="btnChoosePhoto"><property name="text"><string>选择照片</string></property><property name="small" stdset="0"><bool>true</bool></property></widget></item>
+              <item><widget class="QPushButton" name="btnCaptureSample"><property name="text"><string>相机抓拍</string></property><property name="small" stdset="0"><bool>true</bool></property></widget></item>
+              <item><spacer name="photoBtnSpacerR"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+             </layout>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <layout class="QHBoxLayout" name="sampleListRow">
+           <property name="spacing"><number>8</number></property>
+           <item><widget class="QFrame" name="sampleTile1"><property name="minimumSize"><size><width>55</width><height>55</height></size></property><property name="maximumSize"><size><width>55</width><height>55</height></size></property><layout class="QVBoxLayout" name="sampleTile1Layout"><item><widget class="QLabel" name="labelSample1"><property name="text"><string>正面</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="sampleTileText" stdset="0"><bool>true</bool></property></widget></item></layout></widget></item>
+           <item><widget class="QFrame" name="sampleTile2"><property name="minimumSize"><size><width>55</width><height>55</height></size></property><property name="maximumSize"><size><width>55</width><height>55</height></size></property><layout class="QVBoxLayout" name="sampleTile2Layout"><item><widget class="QLabel" name="labelSample2"><property name="text"><string>左侧</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="sampleTileText" stdset="0"><bool>true</bool></property></widget></item></layout></widget></item>
+           <item><widget class="QFrame" name="sampleTile3"><property name="minimumSize"><size><width>55</width><height>55</height></size></property><property name="maximumSize"><size><width>55</width><height>55</height></size></property><layout class="QVBoxLayout" name="sampleTile3Layout"><item><widget class="QLabel" name="labelSample3"><property name="text"><string>右侧</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="sampleTileText" stdset="0"><bool>true</bool></property></widget></item></layout></widget></item>
+           <item><widget class="QFrame" name="sampleTile4"><property name="minimumSize"><size><width>55</width><height>55</height></size></property><property name="maximumSize"><size><width>55</width><height>55</height></size></property><layout class="QVBoxLayout" name="sampleTile4Layout"><item><widget class="QLabel" name="labelSample4"><property name="text"><string>＋</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="sampleTileText" stdset="0"><bool>true</bool></property></widget></item></layout></widget></item>
+           <item><spacer name="sampleSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+          </layout>
+         </item>
+         <item><widget class="QLabel" name="labelEnrollBanner"><property name="text"><string>人员库与特征模板将在 W10-7 / W10-8 接入，当前为界面占位。</string></property><property name="wordWrap"><bool>true</bool></property><property name="banner" stdset="0"><bool>true</bool></property></widget></item>
+         <item><spacer name="enrollSpacer"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property></spacer></item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QFrame" name="dialogFoot">
+     <property name="minimumSize"><size><width>0</width><height>58</height></size></property>
+     <property name="maximumSize"><size><width>16777215</width><height>58</height></size></property>
+     <layout class="QHBoxLayout" name="peopleFootLayout">
+      <property name="spacing"><number>9</number></property>
+      <property name="leftMargin"><number>18</number></property><property name="topMargin"><number>0</number></property>
+      <property name="rightMargin"><number>18</number></property><property name="bottomMargin"><number>0</number></property>
+      <item><widget class="QPushButton" name="btnDeletePerson"><property name="text"><string>删除人员</string></property><property name="variant" stdset="0"><string>danger</string></property></widget></item>
+      <item><spacer name="peopleFootSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+      <item><widget class="QPushButton" name="btnCancelPeople"><property name="text"><string>取消</string></property></widget></item>
+      <item><widget class="QPushButton" name="btnSavePerson"><property name="text"><string>保存并更新特征</string></property><property name="variant" stdset="0"><string>primary</string></property></widget></item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

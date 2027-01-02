@@ -1,0 +1,1022 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>1440</width><height>860</height></rect>
+  </property>
+  <property name="minimumSize">
+   <size><width>1180</width><height>760</height></size>
+  </property>
+  <property name="windowTitle">
+   <string>CamVision · 智能视觉检测客户端</string>
+  </property>
+  <widget class="QWidget" name="centralWidget">
+   <layout class="QVBoxLayout" name="rootLayout">
+    <property name="spacing"><number>0</number></property>
+    <property name="leftMargin"><number>0</number></property>
+    <property name="topMargin"><number>0</number></property>
+    <property name="rightMargin"><number>0</number></property>
+    <property name="bottomMargin"><number>0</number></property>
+
+    <!-- ================= 顶栏 ================= -->
+    <item>
+     <widget class="QFrame" name="titleBar">
+      <property name="minimumSize"><size><width>0</width><height>58</height></size></property>
+      <property name="maximumSize"><size><width>16777215</width><height>58</height></size></property>
+      <layout class="QHBoxLayout" name="titleBarLayout">
+       <property name="spacing"><number>11</number></property>
+       <property name="leftMargin"><number>20</number></property>
+       <property name="topMargin"><number>0</number></property>
+       <property name="rightMargin"><number>20</number></property>
+       <property name="bottomMargin"><number>0</number></property>
+       <item>
+        <widget class="QLabel" name="brandMark">
+         <property name="text"><string>▣</string></property>
+         <property name="alignment"><set>Qt::AlignCenter</set></property>
+        </widget>
+       </item>
+       <item>
+        <layout class="QVBoxLayout" name="brandTextLayout">
+         <property name="spacing"><number>2</number></property>
+         <item><widget class="QLabel" name="brandName"><property name="text"><string>CamVision</string></property></widget></item>
+         <item><widget class="QLabel" name="brandSub"><property name="text"><string>智能视觉检测客户端</string></property></widget></item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="titleSpacer">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QLabel" name="localPill">
+         <property name="text"><string>● 本地运行 · 数据不上云</string></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnTitleSettings">
+         <property name="toolTip"><string>系统设置（待接入）</string></property>
+         <property name="text"><string>⚙</string></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnTitleLog">
+         <property name="toolTip"><string>显示/隐藏实时事件</string></property>
+         <property name="text"><string>▤</string></property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+
+    <!-- ================= 设备栏 ================= -->
+    <item>
+     <widget class="QFrame" name="deviceBar">
+      <layout class="QHBoxLayout" name="deviceBarLayout">
+       <property name="spacing"><number>12</number></property>
+       <property name="leftMargin"><number>18</number></property>
+       <property name="topMargin"><number>12</number></property>
+       <property name="rightMargin"><number>18</number></property>
+       <property name="bottomMargin"><number>12</number></property>
+       <item>
+        <layout class="QVBoxLayout" name="sourceField">
+         <property name="spacing"><number>5</number></property>
+         <item>
+          <widget class="QLabel" name="labelSourceType">
+           <property name="text"><string>相机源</string></property>
+           <property name="fieldLabel" stdset="0"><bool>true</bool></property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QComboBox" name="comboSourceType">
+           <property name="minimumSize"><size><width>136</width><height>0</height></size></property>
+           <property name="maximumSize"><size><width>136</width><height>16777215</height></size></property>
+           <item><property name="text"><string>USB 串口</string></property></item>
+           <item><property name="text"><string>WiFi HTTP</string></property></item>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <layout class="QVBoxLayout" name="endpointField">
+         <property name="spacing"><number>5</number></property>
+         <item>
+          <widget class="QLabel" name="labelIp">
+           <property name="text"><string>设备地址</string></property>
+           <property name="fieldLabel" stdset="0"><bool>true</bool></property>
+          </widget>
+         </item>
+         <item>
+          <layout class="QHBoxLayout" name="endpointRow">
+           <property name="spacing"><number>6</number></property>
+           <item>
+            <widget class="QComboBox" name="editIp">
+             <property name="minimumSize"><size><width>220</width><height>0</height></size></property>
+             <property name="maximumSize"><size><width>240</width><height>16777215</height></size></property>
+             <property name="editable"><bool>true</bool></property>
+             <property name="duplicatesEnabled"><bool>false</bool></property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="btnRefreshPorts">
+             <property name="minimumSize"><size><width>0</width><height>32</height></size></property>
+             <property name="text"><string>刷新</string></property>
+             <property name="variant" stdset="0"><string>ghost</string></property>
+             <property name="small" stdset="0"><bool>true</bool></property>
+            </widget>
+           </item>
+          </layout>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <layout class="QVBoxLayout" name="resolutionField">
+         <property name="spacing"><number>5</number></property>
+         <item>
+          <widget class="QLabel" name="labelResolutionTitle">
+           <property name="text"><string>分辨率</string></property>
+           <property name="fieldLabel" stdset="0"><bool>true</bool></property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QComboBox" name="comboResolution">
+           <property name="minimumSize"><size><width>150</width><height>0</height></size></property>
+           <property name="maximumSize"><size><width>150</width><height>16777215</height></size></property>
+           <item><property name="text"><string>QQVGA · 160×120</string></property></item>
+           <item><property name="text"><string>QVGA · 320×240</string></property></item>
+           <item><property name="text"><string>VGA · 640×480</string></property></item>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <spacer name="deviceSpacer">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnConnect">
+         <property name="minimumSize"><size><width>84</width><height>32</height></size></property>
+         <property name="text"><string>连接</string></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnStream">
+         <property name="minimumSize"><size><width>96</width><height>32</height></size></property>
+         <property name="enabled"><bool>false</bool></property>
+         <property name="text"><string>开始视频</string></property>
+         <property name="variant" stdset="0"><string>primary</string></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnCapture">
+         <property name="minimumSize"><size><width>92</width><height>32</height></size></property>
+         <property name="enabled"><bool>false</bool></property>
+         <property name="text"><string>保存图片</string></property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+
+    <!-- ================= 模式栏 ================= -->
+    <item>
+     <widget class="QFrame" name="modeBar">
+      <property name="minimumSize"><size><width>0</width><height>56</height></size></property>
+      <property name="maximumSize"><size><width>16777215</width><height>56</height></size></property>
+      <layout class="QHBoxLayout" name="modeBarLayout">
+       <property name="spacing"><number>18</number></property>
+       <property name="leftMargin"><number>18</number></property>
+       <property name="topMargin"><number>0</number></property>
+       <property name="rightMargin"><number>18</number></property>
+       <property name="bottomMargin"><number>0</number></property>
+       <item>
+        <widget class="QPushButton" name="btnModePreview">
+         <property name="text"><string>▣  实时预览</string></property>
+         <property name="checkable"><bool>true</bool></property>
+         <property name="checked"><bool>true</bool></property>
+         <property name="autoExclusive"><bool>true</bool></property>
+         <property name="modeTab" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnModeFace">
+         <property name="text"><string>◎  人脸模式</string></property>
+         <property name="checkable"><bool>true</bool></property>
+         <property name="autoExclusive"><bool>true</bool></property>
+         <property name="modeTab" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnModeGesture">
+         <property name="text"><string>✋  手势识别</string></property>
+         <property name="checkable"><bool>true</bool></property>
+         <property name="autoExclusive"><bool>true</bool></property>
+         <property name="modeTab" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="btnModeLed">
+         <property name="text"><string>✣  LED 模式</string></property>
+         <property name="checkable"><bool>true</bool></property>
+         <property name="autoExclusive"><bool>true</bool></property>
+         <property name="modeTab" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <spacer name="modeSpacer">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+        </spacer>
+       </item>
+       <item>
+        <widget class="QLabel" name="labelVisionHealth">
+         <property name="text"><string>视觉线程 &lt;b&gt;待启动&lt;/b&gt;</string></property>
+         <property name="textFormat"><enum>Qt::RichText</enum></property>
+         <property name="muted" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="labelVoiceHealth">
+         <property name="text"><string>语音引擎 &lt;b&gt;未接入&lt;/b&gt;</string></property>
+         <property name="textFormat"><enum>Qt::RichText</enum></property>
+         <property name="muted" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="labelOnline">
+         <property name="text"><string>● 设备离线</string></property>
+         <property name="textFormat"><enum>Qt::RichText</enum></property>
+         <property name="muted" stdset="0"><bool>true</bool></property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+
+    <!-- ================= 工作区 ================= -->
+    <item>
+     <widget class="QWidget" name="workspace">
+      <layout class="QHBoxLayout" name="workspaceLayout">
+       <property name="spacing"><number>0</number></property>
+       <property name="leftMargin"><number>0</number></property>
+       <property name="topMargin"><number>0</number></property>
+       <property name="rightMargin"><number>0</number></property>
+       <property name="bottomMargin"><number>0</number></property>
+
+       <!-- 左侧：舞台 + 实时事件 -->
+       <item>
+        <layout class="QVBoxLayout" name="centerColumn">
+         <property name="spacing"><number>12</number></property>
+         <property name="leftMargin"><number>16</number></property>
+         <property name="topMargin"><number>16</number></property>
+         <property name="rightMargin"><number>16</number></property>
+         <property name="bottomMargin"><number>16</number></property>
+         <item>
+          <widget class="QFrame" name="stageCard">
+           <layout class="QVBoxLayout" name="stageCardLayout">
+            <property name="spacing"><number>0</number></property>
+            <property name="leftMargin"><number>0</number></property>
+            <property name="topMargin"><number>0</number></property>
+            <property name="rightMargin"><number>0</number></property>
+            <property name="bottomMargin"><number>0</number></property>
+            <item>
+             <widget class="QFrame" name="stageHead">
+              <property name="minimumSize"><size><width>0</width><height>46</height></size></property>
+              <property name="maximumSize"><size><width>16777215</width><height>46</height></size></property>
+              <layout class="QHBoxLayout" name="stageHeadLayout">
+               <property name="spacing"><number>8</number></property>
+               <property name="leftMargin"><number>14</number></property>
+               <property name="topMargin"><number>0</number></property>
+               <property name="rightMargin"><number>14</number></property>
+               <property name="bottomMargin"><number>0</number></property>
+               <item><widget class="QLabel" name="liveDot"><property name="text"><string>●</string></property></widget></item>
+               <item><widget class="QLabel" name="labelStageTitle"><property name="text"><string>实时视频预览</string></property></widget></item>
+               <item>
+                <spacer name="stageHeadSpacer">
+                 <property name="orientation"><enum>Qt::Horizontal</enum></property>
+                 <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+                </spacer>
+               </item>
+               <item><widget class="QLabel" name="labelSourceBadge"><property name="text"><string>未连接</string></property><property name="videoBadge" stdset="0"><bool>true</bool></property></widget></item>
+               <item><widget class="QLabel" name="labelResolutionBadge"><property name="text"><string>—</string></property><property name="videoBadge" stdset="0"><bool>true</bool></property></widget></item>
+               <item><widget class="QLabel" name="labelFpsBadge"><property name="text"><string>FPS 0.0</string></property><property name="videoBadge" stdset="0"><bool>true</bool></property></widget></item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QWidget" name="stage">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Expanding"><horstretch>0</horstretch><verstretch>1</verstretch></sizepolicy>
+              </property>
+              <property name="minimumSize"><size><width>0</width><height>330</height></size></property>
+              <layout class="QGridLayout" name="stageGrid">
+               <property name="leftMargin"><number>0</number></property>
+               <property name="topMargin"><number>0</number></property>
+               <property name="rightMargin"><number>0</number></property>
+               <property name="bottomMargin"><number>0</number></property>
+               <property name="spacing"><number>0</number></property>
+               <item row="0" column="0">
+                <widget class="VideoWidget" name="videoWidget"/>
+               </item>
+               <item row="0" column="0">
+                <widget class="QFrame" name="stageBlocked">
+                 <property name="visible"><bool>false</bool></property>
+                 <layout class="QVBoxLayout" name="stageBlockedLayout">
+                  <property name="spacing"><number>0</number></property>
+                  <item>
+                   <spacer name="blockedTopSpacer">
+                    <property name="orientation"><enum>Qt::Vertical</enum></property>
+                    <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QFrame" name="blockedCard">
+                    <property name="minimumSize"><size><width>380</width><height>0</height></size></property>
+                    <property name="maximumSize"><size><width>420</width><height>16777215</height></size></property>
+                    <layout class="QVBoxLayout" name="blockedCardLayout">
+                     <property name="spacing"><number>6</number></property>
+                     <property name="leftMargin"><number>28</number></property>
+                     <property name="topMargin"><number>24</number></property>
+                     <property name="rightMargin"><number>28</number></property>
+                     <property name="bottomMargin"><number>24</number></property>
+                     <item><widget class="QLabel" name="blockedIcon"><property name="text"><string>◎</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+                     <item><widget class="QLabel" name="labelBlockedTitle"><property name="text"><string>实时模式暂不可用</string></property><property name="alignment"><set>Qt::AlignCenter</set></property></widget></item>
+                     <item><widget class="QLabel" name="labelBlockedText"><property name="text"><string>需要 HTTP 视频流和 VGA 分辨率</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="blockedBottomSpacer">
+                    <property name="orientation"><enum>Qt::Vertical</enum></property>
+                    <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+                   </spacer>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QFrame" name="stageBottom">
+              <property name="minimumSize"><size><width>0</width><height>34</height></size></property>
+              <property name="maximumSize"><size><width>16777215</width><height>34</height></size></property>
+              <layout class="QHBoxLayout" name="stageBottomLayout">
+               <property name="spacing"><number>18</number></property>
+               <property name="leftMargin"><number>13</number></property>
+               <property name="topMargin"><number>0</number></property>
+               <property name="rightMargin"><number>13</number></property>
+               <property name="bottomMargin"><number>0</number></property>
+               <item><widget class="QLabel" name="labelFrameId"><property name="text"><string>帧号 --</string></property></widget></item>
+               <item><widget class="QLabel" name="labelFrameSize"><property name="text"><string>JPEG · --</string></property></widget></item>
+               <item><widget class="QLabel" name="labelVisionLatency"><property name="text"><string>视觉延迟 --</string></property></widget></item>
+               <item>
+                <spacer name="stageBottomSpacer">
+                 <property name="orientation"><enum>Qt::Horizontal</enum></property>
+                 <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+                </spacer>
+               </item>
+               <item><widget class="QLabel" name="labelStageHint"><property name="text"><string>预览队列 3 帧 · 始终显示最新图像</string></property></widget></item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+         <item>
+          <widget class="QFrame" name="eventPanel">
+           <property name="minimumSize"><size><width>0</width><height>140</height></size></property>
+           <property name="maximumSize"><size><width>16777215</width><height>140</height></size></property>
+           <layout class="QVBoxLayout" name="eventPanelLayout">
+            <property name="spacing"><number>0</number></property>
+            <property name="leftMargin"><number>0</number></property>
+            <property name="topMargin"><number>0</number></property>
+            <property name="rightMargin"><number>0</number></property>
+            <property name="bottomMargin"><number>0</number></property>
+            <item>
+             <widget class="QFrame" name="eventHead">
+              <property name="minimumSize"><size><width>0</width><height>36</height></size></property>
+              <property name="maximumSize"><size><width>16777215</width><height>36</height></size></property>
+              <layout class="QHBoxLayout" name="eventHeadLayout">
+               <property name="spacing"><number>6</number></property>
+               <property name="leftMargin"><number>13</number></property>
+               <property name="topMargin"><number>0</number></property>
+               <property name="rightMargin"><number>10</number></property>
+               <property name="bottomMargin"><number>0</number></property>
+               <item><widget class="QLabel" name="labelEventTitle"><property name="text"><string>实时事件</string></property></widget></item>
+               <item>
+                <spacer name="eventHeadSpacer">
+                 <property name="orientation"><enum>Qt::Horizontal</enum></property>
+                 <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+                </spacer>
+               </item>
+               <item>
+                <widget class="QComboBox" name="comboLogLevel">
+                 <property name="minimumSize"><size><width>96</width><height>0</height></size></property>
+                 <property name="maximumSize"><size><width>96</width><height>16777215</height></size></property>
+                 <property name="small" stdset="0"><bool>true</bool></property>
+                 <item><property name="text"><string>全部级别</string></property></item>
+                 <item><property name="text"><string>INFO</string></property></item>
+                 <item><property name="text"><string>WARNING</string></property></item>
+                 <item><property name="text"><string>ERROR</string></property></item>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="btnExportLog">
+                 <property name="text"><string>导出</string></property>
+                 <property name="variant" stdset="0"><string>ghost</string></property>
+                 <property name="small" stdset="0"><bool>true</bool></property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="btnToggleEvents">
+                 <property name="text"><string>收起</string></property>
+                 <property name="variant" stdset="0"><string>ghost</string></property>
+                 <property name="small" stdset="0"><bool>true</bool></property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPlainTextEdit" name="logView">
+              <property name="readOnly"><bool>true</bool></property>
+              <property name="maximumBlockCount"><number>500</number></property>
+              <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
+        </layout>
+       </item>
+
+       <!-- 右侧：四模式控制面板 -->
+       <item>
+        <widget class="QFrame" name="controlPanel">
+         <property name="minimumSize"><size><width>328</width><height>0</height></size></property>
+         <property name="maximumSize"><size><width>328</width><height>16777215</height></size></property>
+         <layout class="QVBoxLayout" name="controlPanelLayout">
+          <property name="spacing"><number>0</number></property>
+          <property name="leftMargin"><number>0</number></property>
+          <property name="topMargin"><number>0</number></property>
+          <property name="rightMargin"><number>0</number></property>
+          <property name="bottomMargin"><number>0</number></property>
+          <item>
+           <widget class="QScrollArea" name="controlScroll">
+            <property name="widgetResizable"><bool>true</bool></property>
+            <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+            <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property>
+            <widget class="QWidget" name="controlContent">
+             <layout class="QVBoxLayout" name="controlContentLayout">
+              <property name="spacing"><number>0</number></property>
+              <property name="leftMargin"><number>0</number></property>
+              <property name="topMargin"><number>0</number></property>
+              <property name="rightMargin"><number>0</number></property>
+              <property name="bottomMargin"><number>0</number></property>
+              <item>
+               <widget class="QStackedWidget" name="controlStack">
+
+                <!-- 实时预览页 -->
+                <widget class="QWidget" name="panelPreview">
+                 <layout class="QVBoxLayout" name="previewLayout">
+                  <property name="spacing"><number>10</number></property>
+                  <property name="leftMargin"><number>17</number></property>
+                  <property name="topMargin"><number>17</number></property>
+                  <property name="rightMargin"><number>17</number></property>
+                  <property name="bottomMargin"><number>17</number></property>
+                  <item><widget class="QLabel" name="labelPreviewTitle"><property name="text"><string>实时预览</string></property><property name="panelH2" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QLabel" name="labelPreviewSub"><property name="text"><string>查看原始图像并调整相机参数</string></property><property name="panelSub" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QLabel" name="bannerPreview"><property name="text"><string>预览只显示最新帧，队列满时自动丢弃旧帧，避免画面延迟持续累积。</string></property><property name="wordWrap"><bool>true</bool></property><property name="banner" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QFrame" name="dividerPreview1"><property name="divider" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="previewSectionRow">
+                    <property name="spacing"><number>6</number></property>
+                    <item><widget class="QLabel" name="labelPreviewSection"><property name="text"><string>图像参数</string></property><property name="sectionTitle" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="previewSectionSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelPreviewConfirm"><property name="text"><string>设备确认值</string></property><property name="sectionHint" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="brightnessRow">
+                    <item><widget class="QLabel" name="labelBrightness"><property name="text"><string>亮度</string></property><property name="rangeName" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="brightnessSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelBrightnessValue"><property name="text"><string>0</string></property><property name="rangeValue" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item><widget class="QSlider" name="sliderBrightness"><property name="minimum"><number>-2</number></property><property name="maximum"><number>2</number></property><property name="value"><number>0</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="contrastRow">
+                    <item><widget class="QLabel" name="labelContrast"><property name="text"><string>对比度</string></property><property name="rangeName" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="contrastSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelContrastValue"><property name="text"><string>0</string></property><property name="rangeValue" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item><widget class="QSlider" name="sliderContrast"><property name="minimum"><number>-2</number></property><property name="maximum"><number>2</number></property><property name="value"><number>0</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="saturationRow">
+                    <item><widget class="QLabel" name="labelSaturation"><property name="text"><string>饱和度</string></property><property name="rangeName" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="saturationSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelSaturationValue"><property name="text"><string>0</string></property><property name="rangeValue" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item><widget class="QSlider" name="sliderSaturation"><property name="minimum"><number>-2</number></property><property name="maximum"><number>2</number></property><property name="value"><number>0</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
+                  <item><widget class="QCheckBox" name="checkBoxHFlip"><property name="text"><string>水平翻转</string></property></widget></item>
+                  <item><widget class="QCheckBox" name="checkBoxVFlip"><property name="text"><string>垂直翻转</string></property></widget></item>
+                  <item><widget class="QPushButton" name="btnApplyCamera"><property name="text"><string>应用相机参数</string></property></widget></item>
+                  <item>
+                   <widget class="QPushButton" name="btnToggleAdvanced">
+                    <property name="text"><string>高级参数 ▾</string></property>
+                    <property name="checkable"><bool>true</bool></property>
+                    <property name="variant" stdset="0"><string>ghost</string></property>
+                    <property name="small" stdset="0"><bool>true</bool></property>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="widgetAdvanced">
+                    <property name="visible"><bool>false</bool></property>
+                    <layout class="QVBoxLayout" name="advancedLayout">
+                     <property name="spacing"><number>6</number></property>
+                     <property name="leftMargin"><number>0</number></property>
+                     <property name="topMargin"><number>0</number></property>
+                     <property name="rightMargin"><number>0</number></property>
+                     <property name="bottomMargin"><number>0</number></property>
+                     <item>
+                      <layout class="QHBoxLayout" name="qualityRow">
+                       <item><widget class="QLabel" name="labelQuality"><property name="text"><string>JPEG 质量</string></property><property name="rangeName" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><spacer name="qualitySpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                       <item><widget class="QLabel" name="labelQualityValue"><property name="text"><string>15</string></property><property name="rangeValue" stdset="0"><bool>true</bool></property></widget></item>
+                      </layout>
+                     </item>
+                     <item><widget class="QSlider" name="sliderQuality"><property name="toolTip"><string>数值越小越清晰、单帧越大（默认 15）</string></property><property name="minimum"><number>0</number></property><property name="maximum"><number>63</number></property><property name="value"><number>15</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
+                     <item><widget class="QLabel" name="labelWbMode"><property name="text"><string>白平衡模式</string></property><property name="fieldLabel" stdset="0"><bool>true</bool></property></widget></item>
+                     <item>
+                      <widget class="QComboBox" name="comboWbMode">
+                       <item><property name="text"><string>自动</string></property></item>
+                       <item><property name="text"><string>晴天</string></property></item>
+                       <item><property name="text"><string>阴天</string></property></item>
+                       <item><property name="text"><string>办公室</string></property></item>
+                       <item><property name="text"><string>家里</string></property></item>
+                      </widget>
+                     </item>
+                     <item><widget class="QLabel" name="labelSpecialEffect"><property name="text"><string>特殊效果</string></property><property name="fieldLabel" stdset="0"><bool>true</bool></property></widget></item>
+                     <item>
+                      <widget class="QComboBox" name="comboSpecialEffect">
+                       <item><property name="text"><string>无</string></property></item>
+                       <item><property name="text"><string>负片</string></property></item>
+                       <item><property name="text"><string>灰度</string></property></item>
+                       <item><property name="text"><string>红</string></property></item>
+                       <item><property name="text"><string>绿</string></property></item>
+                       <item><property name="text"><string>蓝</string></property></item>
+                       <item><property name="text"><string>怀旧</string></property></item>
+                      </widget>
+                     </item>
+                     <item><widget class="QCheckBox" name="checkColorbar"><property name="text"><string>彩条测试（不依赖镜头，用于验证链路）</string></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item><widget class="QFrame" name="dividerPreview2"><property name="divider" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></item>
+                  <item><widget class="QLabel" name="labelSaveSection"><property name="text"><string>图像保存</string></property><property name="sectionTitle" stdset="0"><bool>true</bool></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="saveButtonsRow">
+                    <property name="spacing"><number>8</number></property>
+                    <item><widget class="QPushButton" name="btnSaveOriginal"><property name="text"><string>保存原图</string></property></widget></item>
+                    <item><widget class="QPushButton" name="btnOpenImageDir"><property name="text"><string>打开目录</string></property></widget></item>
+                   </layout>
+                  </item>
+                  <item>
+                   <spacer name="previewBottomSpacer">
+                    <property name="orientation"><enum>Qt::Vertical</enum></property>
+                    <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+                   </spacer>
+                  </item>
+                 </layout>
+                </widget>
+
+                <!-- 人脸模式页 -->
+                <widget class="QWidget" name="panelFace">
+                 <layout class="QVBoxLayout" name="faceLayout">
+                  <property name="spacing"><number>10</number></property>
+                  <property name="leftMargin"><number>17</number></property>
+                  <property name="topMargin"><number>17</number></property>
+                  <property name="rightMargin"><number>17</number></property>
+                  <property name="bottomMargin"><number>17</number></property>
+                  <item><widget class="QLabel" name="labelFaceTitle"><property name="text"><string>人脸检测与识别</string></property><property name="panelH2" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QLabel" name="labelFaceSub"><property name="text"><string>检测标定、身份匹配与语音播报</string></property><property name="panelSub" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QLabel" name="faceWarning"><property name="text"><string>算法尚未接入：人脸检测与识别将在 W10 完成后开放。</string></property><property name="wordWrap"><bool>true</bool></property><property name="banner" stdset="0"><bool>true</bool></property><property name="warning" stdset="0"><bool>true</bool></property></widget></item>
+                  <item>
+                   <widget class="QWidget" name="rowFaceBoxes" native="true">
+                    <layout class="QHBoxLayout" name="faceBoxesRow">
+                     <property name="spacing"><number>12</number></property>
+                     <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>6</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>6</number></property>
+                     <item><layout class="QVBoxLayout" name="faceBoxesText"><property name="spacing"><number>3</number></property>
+                      <item><widget class="QLabel" name="labelFaceBoxesName"><property name="text"><string>显示人脸框</string></property><property name="toggleName" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelFaceBoxesDesc"><property name="text"><string>在取景框中标注检测到的人脸</string></property><property name="toggleDesc" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                     <item><widget class="ToggleSwitch" name="switchFaceBoxes"><property name="checked"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="rowFaceRecognition" native="true">
+                    <layout class="QHBoxLayout" name="faceRecognitionRow">
+                     <property name="spacing"><number>12</number></property>
+                     <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>6</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>6</number></property>
+                     <item><layout class="QVBoxLayout" name="faceRecognitionText"><property name="spacing"><number>3</number></property>
+                      <item><widget class="QLabel" name="labelFaceRecognitionName"><property name="text"><string>启用身份识别</string></property><property name="toggleName" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelFaceRecognitionDesc"><property name="text"><string>与本地人员库中的特征模板比对</string></property><property name="toggleDesc" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                     <item><widget class="ToggleSwitch" name="switchFaceRecognition"><property name="checked"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="rowVoice" native="true">
+                    <layout class="QHBoxLayout" name="voiceRow">
+                     <property name="spacing"><number>12</number></property>
+                     <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>6</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>6</number></property>
+                     <item><layout class="QVBoxLayout" name="voiceText"><property name="spacing"><number>3</number></property>
+                      <item><widget class="QLabel" name="labelVoiceName"><property name="text"><string>语音播报</string></property><property name="toggleName" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelVoiceDesc"><property name="text"><string>播报已识别人员的姓名和工号</string></property><property name="toggleDesc" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                     <item><widget class="ToggleSwitch" name="switchVoice"><property name="checked"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item><widget class="QFrame" name="dividerFace1"><property name="divider" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="faceResultTitleRow">
+                    <item><widget class="QLabel" name="labelFaceResultTitle"><property name="text"><string>当前识别结果</string></property><property name="sectionTitle" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="faceResultSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelFaceResultHint"><property name="text"><string>连续帧已确认</string></property><property name="sectionHint" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item>
+                   <widget class="QFrame" name="faceResultCard">
+                    <property name="card" stdset="0"><bool>true</bool></property>
+                    <layout class="QHBoxLayout" name="faceResultCardLayout">
+                     <property name="spacing"><number>12</number></property>
+                     <property name="leftMargin"><number>13</number></property><property name="topMargin"><number>13</number></property><property name="rightMargin"><number>13</number></property><property name="bottomMargin"><number>13</number></property>
+                     <item><widget class="QLabel" name="labelFaceAvatar"><property name="text"><string>—</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="avatar" stdset="0"><bool>true</bool></property></widget></item>
+                     <item><layout class="QVBoxLayout" name="faceResultText"><property name="spacing"><number>3</number></property>
+                      <item><widget class="QLabel" name="labelFaceName"><property name="text"><string>暂无识别结果</string></property><property name="personName" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelFaceId"><property name="text"><string>算法未接入</string></property><property name="personId" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                     <item><layout class="QVBoxLayout" name="faceResultMatch"><property name="spacing"><number>2</number></property>
+                      <item><widget class="QLabel" name="labelFaceSimilarity"><property name="text"><string>--</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set></property><property name="matchValue" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelFaceSimilarityTitle"><property name="text"><string>相似度</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set></property><property name="matchLabel" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <layout class="QGridLayout" name="faceMetricGrid">
+                    <property name="horizontalSpacing"><number>8</number></property>
+                    <property name="verticalSpacing"><number>8</number></property>
+                    <item row="0" column="0">
+                     <widget class="QFrame" name="faceMetricDetect">
+                      <property name="metric" stdset="0"><bool>true</bool></property>
+                      <layout class="QVBoxLayout" name="faceMetricDetectLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+                       <item><widget class="QLabel" name="labelFaceDetectTitle"><property name="text"><string>检测人脸</string></property><property name="metricLabel" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><widget class="QLabel" name="labelFaceDetectValue"><property name="text"><string>--</string></property><property name="metricValue" stdset="0"><bool>true</bool></property><property name="tone" stdset="0"><string>blue</string></property></widget></item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QFrame" name="faceMetricInfer">
+                      <property name="metric" stdset="0"><bool>true</bool></property>
+                      <layout class="QVBoxLayout" name="faceMetricInferLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+                       <item><widget class="QLabel" name="labelFaceInferTitle"><property name="text"><string>推理耗时</string></property><property name="metricLabel" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><widget class="QLabel" name="labelFaceInferValue"><property name="text"><string>-- ms</string></property><property name="metricValue" stdset="0"><bool>true</bool></property></widget></item>
+                      </layout>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="faceButtonsRow">
+                    <property name="spacing"><number>8</number></property>
+                    <item><widget class="QPushButton" name="btnManagePeople"><property name="text"><string>人员管理</string></property><property name="variant" stdset="0"><string>primary</string></property></widget></item>
+                    <item><widget class="QPushButton" name="btnFaceSettings"><property name="text"><string>算法设置</string></property></widget></item>
+                   </layout>
+                  </item>
+                  <item><widget class="QFrame" name="dividerFace2"><property name="divider" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="recentTitleRow">
+                    <item><widget class="QLabel" name="labelRecentTitle"><property name="text"><string>最近识别</string></property><property name="sectionTitle" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="recentSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelRecentCount"><property name="text"><string>0 条</string></property><property name="sectionHint" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="widgetRecentList" native="true">
+                    <layout class="QVBoxLayout" name="recentLayout">
+                     <property name="spacing"><number>0</number></property>
+                     <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+                     <item><widget class="QLabel" name="labelRecentEmpty"><property name="text"><string>暂无识别记录</string></property><property name="emptyHint" stdset="0"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                 </layout>
+                </widget>
+
+                <!-- 手势识别页 -->
+                <widget class="QWidget" name="panelGesture">
+                 <layout class="QVBoxLayout" name="gestureLayout">
+                  <property name="spacing"><number>10</number></property>
+                  <property name="leftMargin"><number>17</number></property>
+                  <property name="topMargin"><number>17</number></property>
+                  <property name="rightMargin"><number>17</number></property>
+                  <property name="bottomMargin"><number>17</number></property>
+                  <item><widget class="QLabel" name="labelGestureTitle"><property name="text"><string>手势检测与识别</string></property><property name="panelH2" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QLabel" name="labelGestureSub"><property name="text"><string>21 点手部骨架、静态手势与动作映射</string></property><property name="panelSub" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QLabel" name="gestureWarning"><property name="text"><string>算法尚未接入：手势识别将在 W10-G 完成后开放。</string></property><property name="wordWrap"><bool>true</bool></property><property name="banner" stdset="0"><bool>true</bool></property><property name="warning" stdset="0"><bool>true</bool></property></widget></item>
+                  <item>
+                   <widget class="QWidget" name="rowGestureLandmarks" native="true">
+                    <layout class="QHBoxLayout" name="gestureLandmarksRow">
+                     <property name="spacing"><number>12</number></property>
+                     <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>6</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>6</number></property>
+                     <item><layout class="QVBoxLayout" name="gestureLandmarksText"><property name="spacing"><number>3</number></property>
+                      <item><widget class="QLabel" name="labelGestureLandmarksName"><property name="text"><string>显示手部骨架</string></property><property name="toggleName" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelGestureLandmarksDesc"><property name="text"><string>叠加 21 个关键点与连接关系</string></property><property name="toggleDesc" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                     <item><widget class="ToggleSwitch" name="switchGestureLandmarks"><property name="checked"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QWidget" name="rowGestureRecognition" native="true">
+                    <layout class="QHBoxLayout" name="gestureRecognitionRow">
+                     <property name="spacing"><number>12</number></property>
+                     <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>6</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>6</number></property>
+                     <item><layout class="QVBoxLayout" name="gestureRecognitionText"><property name="spacing"><number>3</number></property>
+                      <item><widget class="QLabel" name="labelGestureRecognitionName"><property name="text"><string>启用手势识别</string></property><property name="toggleName" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelGestureRecognitionDesc"><property name="text"><string>识别手掌、点赞、V 字等静态手势</string></property><property name="toggleDesc" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                     <item><widget class="ToggleSwitch" name="switchGestureRecognition"><property name="checked"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="gestureThresholdRow">
+                    <item><widget class="QLabel" name="labelGestureThreshold"><property name="text"><string>分类置信度阈值</string></property><property name="rangeName" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="gestureThresholdSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelGestureThresholdValue"><property name="text"><string>0.80</string></property><property name="rangeValue" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item><widget class="QSlider" name="sliderGestureThreshold"><property name="minimum"><number>50</number></property><property name="maximum"><number>95</number></property><property name="value"><number>80</number></property><property name="orientation"><enum>Qt::Horizontal</enum></property></widget></item>
+                  <item><widget class="QFrame" name="dividerGesture1"><property name="divider" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="gestureResultTitleRow">
+                    <item><widget class="QLabel" name="labelGestureResultTitle"><property name="text"><string>当前识别结果</string></property><property name="sectionTitle" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="gestureResultSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelGestureStable"><property name="text"><string>稳定帧 -- / --</string></property><property name="sectionHint" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item>
+                   <widget class="QFrame" name="gestureResultCard">
+                    <property name="card" stdset="0"><bool>true</bool></property>
+                    <layout class="QHBoxLayout" name="gestureResultCardLayout">
+                     <property name="spacing"><number>13</number></property>
+                     <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>14</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>14</number></property>
+                     <item><widget class="QLabel" name="labelGestureSymbol"><property name="text"><string>—</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="gestureSymbol" stdset="0"><bool>true</bool></property></widget></item>
+                     <item><layout class="QVBoxLayout" name="gestureResultText"><property name="spacing"><number>4</number></property>
+                      <item><widget class="QLabel" name="labelGestureName"><property name="text"><string>暂无识别结果</string></property><property name="gestureName" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelGestureAction"><property name="text"><string>映射动作：—</string></property><property name="gestureAction" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                     <item><layout class="QVBoxLayout" name="gestureResultConfidence"><property name="spacing"><number>2</number></property>
+                      <item><widget class="QLabel" name="labelGestureConfidence"><property name="text"><string>--</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set></property><property name="gestureConfidence" stdset="0"><bool>true</bool></property></widget></item>
+                      <item><widget class="QLabel" name="labelGestureConfidenceTitle"><property name="text"><string>分类置信度</string></property><property name="alignment"><set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set></property><property name="gestureConfLabel" stdset="0"><bool>true</bool></property></widget></item>
+                     </layout></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <layout class="QGridLayout" name="gestureMetricGrid">
+                    <property name="horizontalSpacing"><number>8</number></property>
+                    <property name="verticalSpacing"><number>8</number></property>
+                    <item row="0" column="0">
+                     <widget class="QFrame" name="gestureMetricDetect"><property name="metric" stdset="0"><bool>true</bool></property>
+                      <layout class="QVBoxLayout" name="gestureMetricDetectLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+                       <item><widget class="QLabel" name="labelGestureDetectTitle"><property name="text"><string>检测手部</string></property><property name="metricLabel" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><widget class="QLabel" name="labelGestureDetectValue"><property name="text"><string>--</string></property><property name="metricValue" stdset="0"><bool>true</bool></property><property name="tone" stdset="0"><string>blue</string></property></widget></item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QFrame" name="gestureMetricInfer"><property name="metric" stdset="0"><bool>true</bool></property>
+                      <layout class="QVBoxLayout" name="gestureMetricInferLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+                       <item><widget class="QLabel" name="labelGestureInferTitle"><property name="text"><string>推理耗时</string></property><property name="metricLabel" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><widget class="QLabel" name="labelGestureInferValue"><property name="text"><string>-- ms</string></property><property name="metricValue" stdset="0"><bool>true</bool></property></widget></item>
+                      </layout>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item><widget class="QFrame" name="dividerGesture2"><property name="divider" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="gestureMapTitleRow">
+                    <item><widget class="QLabel" name="labelGestureMapTitle"><property name="text"><string>手势动作映射</string></property><property name="sectionTitle" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="gestureMapSpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelGestureMapCount"><property name="text"><string>3 条规则</string></property><property name="sectionHint" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item>
+                   <widget class="QFrame" name="mapRow1"><property name="mapRow" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+                    <layout class="QHBoxLayout" name="mapRow1Layout"><property name="spacing"><number>10</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>6</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>6</number></property>
+                     <item><widget class="QLabel" name="labelMapIcon1"><property name="text"><string>✌</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="mapIcon" stdset="0"><bool>true</bool></property></widget></item>
+                     <item><widget class="QLabel" name="labelMapText1"><property name="text"><string>V 手势</string></property><property name="mapRowText" stdset="0"><bool>true</bool></property></widget></item>
+                     <item><spacer name="mapSpacer1"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                     <item><widget class="QLabel" name="labelMapValue1"><property name="text"><string>保存图片</string></property><property name="mapRowValue" stdset="0"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QFrame" name="mapRow2"><property name="mapRow" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+                    <layout class="QHBoxLayout" name="mapRow2Layout"><property name="spacing"><number>10</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>6</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>6</number></property>
+                     <item><widget class="QLabel" name="labelMapIcon2"><property name="text"><string>👍</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="mapIcon" stdset="0"><bool>true</bool></property></widget></item>
+                     <item><widget class="QLabel" name="labelMapText2"><property name="text"><string>点赞</string></property><property name="mapRowText" stdset="0"><bool>true</bool></property></widget></item>
+                     <item><spacer name="mapSpacer2"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                     <item><widget class="QLabel" name="labelMapValue2"><property name="text"><string>开始检测</string></property><property name="mapRowValue" stdset="0"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <widget class="QFrame" name="mapRow3"><property name="mapRow" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+                    <layout class="QHBoxLayout" name="mapRow3Layout"><property name="spacing"><number>10</number></property><property name="leftMargin"><number>0</number></property><property name="topMargin"><number>6</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>6</number></property>
+                     <item><widget class="QLabel" name="labelMapIcon3"><property name="text"><string>✋</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="mapIcon" stdset="0"><bool>true</bool></property></widget></item>
+                     <item><widget class="QLabel" name="labelMapText3"><property name="text"><string>张开手掌</string></property><property name="mapRowText" stdset="0"><bool>true</bool></property></widget></item>
+                     <item><spacer name="mapSpacer3"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                     <item><widget class="QLabel" name="labelMapValue3"><property name="text"><string>停止检测</string></property><property name="mapRowValue" stdset="0"><bool>true</bool></property></widget></item>
+                    </layout>
+                   </widget>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="gestureButtonsRow">
+                    <property name="spacing"><number>8</number></property>
+                    <item><widget class="QPushButton" name="btnExecuteGesture"><property name="text"><string>执行当前动作</string></property><property name="variant" stdset="0"><string>primary</string></property></widget></item>
+                    <item><widget class="QPushButton" name="btnGestureMapping"><property name="text"><string>手势映射</string></property></widget></item>
+                   </layout>
+                  </item>
+                 </layout>
+                </widget>
+
+                <!-- LED 模式页 -->
+                <widget class="QWidget" name="panelLed">
+                 <layout class="QVBoxLayout" name="ledLayout">
+                  <property name="spacing"><number>10</number></property>
+                  <property name="leftMargin"><number>17</number></property>
+                  <property name="topMargin"><number>17</number></property>
+                  <property name="rightMargin"><number>17</number></property>
+                  <property name="bottomMargin"><number>17</number></property>
+                  <item><widget class="QLabel" name="labelLedTitle"><property name="text"><string>LED 标定与检测</string></property><property name="panelH2" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QLabel" name="labelLedSub"><property name="text"><string>暗盒光点计数、位置判断与结果输出</string></property><property name="panelSub" stdset="0"><bool>true</bool></property></widget></item>
+                  <item><widget class="QLabel" name="labelLedTemplate"><property name="text"><string>检测模板</string></property><property name="fieldLabel" stdset="0"><bool>true</bool></property></widget></item>
+                  <item>
+                   <widget class="QComboBox" name="comboLedTemplate">
+                    <item><property name="text"><string>LED_ARRAY_A01 · 8 灯</string></property></item>
+                    <item><property name="text"><string>LED_ARRAY_B02 · 12 灯</string></property></item>
+                   </widget>
+                  </item>
+                  <item><widget class="QFrame" name="dividerLed1"><property name="divider" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></item>
+                  <item><widget class="QLabel" name="labelLedResult"><property name="text"><string>○ 尚未检测</string></property><property name="alignment"><set>Qt::AlignCenter</set></property><property name="result" stdset="0"><string>idle</string></property></widget></item>
+                  <item>
+                   <layout class="QGridLayout" name="ledMetricGrid">
+                    <property name="horizontalSpacing"><number>8</number></property>
+                    <property name="verticalSpacing"><number>8</number></property>
+                    <item row="0" column="0">
+                     <widget class="QFrame" name="ledMetricExpected"><property name="metric" stdset="0"><bool>true</bool></property>
+                      <layout class="QVBoxLayout" name="ledMetricExpectedLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+                       <item><widget class="QLabel" name="labelLedExpectedTitle"><property name="text"><string>预期数量</string></property><property name="metricLabel" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><widget class="QLabel" name="labelLedExpectedValue"><property name="text"><string>--</string></property><property name="metricValue" stdset="0"><bool>true</bool></property></widget></item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QFrame" name="ledMetricActual"><property name="metric" stdset="0"><bool>true</bool></property>
+                      <layout class="QVBoxLayout" name="ledMetricActualLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+                       <item><widget class="QLabel" name="labelLedActualTitle"><property name="text"><string>实际数量</string></property><property name="metricLabel" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><widget class="QLabel" name="labelLedActualValue"><property name="text"><string>--</string></property><property name="metricValue" stdset="0"><bool>true</bool></property><property name="tone" stdset="0"><string>green</string></property></widget></item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item row="1" column="0">
+                     <widget class="QFrame" name="ledMetricMissing"><property name="metric" stdset="0"><bool>true</bool></property>
+                      <layout class="QVBoxLayout" name="ledMetricMissingLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+                       <item><widget class="QLabel" name="labelLedMissingTitle"><property name="text"><string>缺失光点</string></property><property name="metricLabel" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><widget class="QLabel" name="labelLedMissingValue"><property name="text"><string>--</string></property><property name="metricValue" stdset="0"><bool>true</bool></property><property name="tone" stdset="0"><string>green</string></property></widget></item>
+                      </layout>
+                     </widget>
+                    </item>
+                    <item row="1" column="1">
+                     <widget class="QFrame" name="ledMetricAbnormal"><property name="metric" stdset="0"><bool>true</bool></property>
+                      <layout class="QVBoxLayout" name="ledMetricAbnormalLayout"><property name="spacing"><number>4</number></property><property name="leftMargin"><number>10</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>10</number></property>
+                       <item><widget class="QLabel" name="labelLedAbnormalTitle"><property name="text"><string>异常位置</string></property><property name="metricLabel" stdset="0"><bool>true</bool></property></widget></item>
+                       <item><widget class="QLabel" name="labelLedAbnormalValue"><property name="text"><string>--</string></property><property name="metricValue" stdset="0"><bool>true</bool></property><property name="tone" stdset="0"><string>green</string></property></widget></item>
+                      </layout>
+                     </widget>
+                    </item>
+                   </layout>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="ledButtonsRow">
+                    <property name="spacing"><number>8</number></property>
+                    <item><widget class="QPushButton" name="btnDetectLed"><property name="text"><string>抓拍并检测</string></property><property name="variant" stdset="0"><string>primary</string></property></widget></item>
+                    <item><widget class="QPushButton" name="btnCalibrateLed"><property name="text"><string>标定模板</string></property></widget></item>
+                   </layout>
+                  </item>
+                  <item><widget class="QFrame" name="dividerLed2"><property name="divider" stdset="0"><bool>true</bool></property><property name="frameShape"><enum>QFrame::NoFrame</enum></property></widget></item>
+                  <item>
+                   <layout class="QHBoxLayout" name="ledSummaryTitleRow">
+                    <item><widget class="QLabel" name="labelLedSummaryTitle"><property name="text"><string>检测摘要</string></property><property name="sectionTitle" stdset="0"><bool>true</bool></property></widget></item>
+                    <item><spacer name="ledSummarySpacer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                    <item><widget class="QLabel" name="labelLedAlgoTime"><property name="text"><string>算法 --</string></property><property name="sectionHint" stdset="0"><bool>true</bool></property></widget></item>
+                   </layout>
+                  </item>
+                  <item>
+                   <widget class="QTableWidget" name="tableLedSummary">
+                    <property name="minimumSize"><size><width>0</width><height>110</height></size></property>
+                    <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+                    <property name="selectionMode"><enum>QAbstractItemView::NoSelection</enum></property>
+                    <property name="focusPolicy"><enum>Qt::NoFocus</enum></property>
+                    <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property>
+                    <property name="columnCount"><number>3</number></property>
+                    <row/>
+                    <row/>
+                    <row/>
+                    <column><property name="text"><string>区域</string></property></column>
+                    <column><property name="text"><string>中心坐标</string></property></column>
+                    <column><property name="text"><string>状态</string></property></column>
+                   </widget>
+                  </item>
+                  <item>
+                   <layout class="QHBoxLayout" name="ledSaveRow">
+                    <property name="spacing"><number>8</number></property>
+                    <item><widget class="QPushButton" name="btnSaveLedResult"><property name="text"><string>保存结果</string></property></widget></item>
+                    <item><widget class="QPushButton" name="btnExportLedReport"><property name="text"><string>导出报告</string></property></widget></item>
+                   </layout>
+                  </item>
+                 </layout>
+                </widget>
+
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+
+    <!-- ================= 底栏 ================= -->
+    <item>
+     <widget class="QFrame" name="footerBar">
+      <property name="minimumSize"><size><width>0</width><height>29</height></size></property>
+      <property name="maximumSize"><size><width>16777215</width><height>29</height></size></property>
+      <layout class="QHBoxLayout" name="footerLayout">
+       <property name="spacing"><number>18</number></property>
+       <property name="leftMargin"><number>14</number></property>
+       <property name="topMargin"><number>0</number></property>
+       <property name="rightMargin"><number>14</number></property>
+       <property name="bottomMargin"><number>0</number></property>
+       <item><widget class="QLabel" name="labelStatus"><property name="text"><string>● 离线</string></property><property name="state" stdset="0"><string>error</string></property></widget></item>
+       <item><widget class="QLabel" name="labelFooterSource"><property name="text"><string>链路：--</string></property></widget></item>
+       <item><widget class="QLabel" name="labelResolution"><property name="text"><string>分辨率 --</string></property></widget></item>
+       <item><widget class="QLabel" name="labelStats"><property name="text"><string>统计：--</string></property></widget></item>
+       <item>
+        <spacer name="footerSpacer">
+         <property name="orientation"><enum>Qt::Horizontal</enum></property>
+         <property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property>
+        </spacer>
+       </item>
+       <item><widget class="QLabel" name="labelModelStatus"><property name="text"><string>模型：未接入</string></property></widget></item>
+       <item><widget class="QLabel" name="labelVersion"><property name="text"><string>CamVision v0.2</string></property></widget></item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+ </widget>
+ <customwidgets>
+  <customwidget>
+   <class>VideoWidget</class>
+   <extends>QWidget</extends>
+   <header>videowidget.h</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>ToggleSwitch</class>
+   <extends>QCheckBox</extends>
+   <header>toggleswitch.h</header>
+  </customwidget>
+ </customwidgets>
+ <resources/>
+ <connections/>
+</ui>

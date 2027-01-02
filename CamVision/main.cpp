@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <atomic>
 #include <QSettings>
+#include <QFile>
 
 static void messageHandler(QtMsgType type, const QMessageLogContext &, const QString &msg)
 {
@@ -48,6 +49,11 @@ int main(int argc, char *argv[])
         "qt.mime.*.debug=false"));
 
     QApplication a(argc, argv);
+    // 全局样式表（QSS 主题）
+    QFile styleFile(":/style.qss");
+    if (styleFile.open(QIODevice::ReadOnly)) {
+        a.setStyleSheet(QString::fromUtf8(styleFile.readAll()));
+    }
     registerMetaType();
     MainWindow w;
     w.show();

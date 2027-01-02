@@ -1,0 +1,53 @@
+/* CamVision QSS —— 对齐 CamVision界面原型.html 的颜色与圆角 */
+* { font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif; }
+QMainWindow { background: #e9eef5; }
+QWidget#centralwidget { background: #f5f7fa; }
+
+QFrame#titleBar { background: #ffffff; border-bottom: 1px solid #dfe6ef; }
+QLabel#labelBrandMark { color: #2563eb; font-size: 22px; font-weight: bold; }
+QLabel#labelBrandName { font-size: 17px; font-weight: bold; color: #172033; }
+QLabel#labelBrandSub { font-size: 10px; color: #6d7a90; }
+QLabel#labelLocal { color: #506078; background: #f5f7fa; border: 1px solid #edf1f6; border-radius: 11px; padding: 4px 10px; font-size: 11px; }
+
+QFrame#deviceBar { background: #f9fbfd; border-bottom: 1px solid #dfe6ef; }
+QLabel#labelSourceType, QLabel#labelIp, QLabel#labelResField { font-size: 11px; color: #6d7a90; font-weight: bold; }
+QComboBox { background: #ffffff; border: 1px solid #d6dfeb; border-radius: 6px; padding: 3px 8px; min-height: 26px; color: #253149; font-size: 12px; }
+QComboBox:disabled { background: #f3f6fa; color: #a0adbd; }
+QComboBox QAbstractItemView { background: #ffffff; border: 1px solid #d6dfeb; selection-background-color: #eaf1ff; selection-color: #172033; }
+
+QPushButton { min-height: 28px; padding: 0 12px; border: 1px solid #d5deea; border-radius: 6px; background: #ffffff; color: #354258; font-size: 12px; font-weight: bold; }
+QPushButton:hover { background: #f8fafc; border-color: #aebdd1; }
+QPushButton:disabled { color: #a7b3c4; background: #f3f6fa; }
+QPushButton#btnConnect { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+QPushButton#btnConnect:hover { background: #1d4ed8; }
+QPushButton#btnConnect:disabled { background: #a9c0f5; border-color: #a9c0f5; color: #ffffff; }
+QPushButton#btnCapture:enabled { background: #16a36a; border-color: #16a36a; color: #ffffff; }
+QPushButton#showLogs { border-color: transparent; background: transparent; color: #2563eb; }
+
+QTabWidget#tabMode::pane { border: none; background: #f5f7fa; }
+QTabWidget#tabMode QTabBar::tab { background: transparent; color: #6a778b; padding: 8px 18px; margin-right: 6px; font-size: 13px; font-weight: bold; border: none; }
+QTabWidget#tabMode QTabBar::tab:selected { color: #2563eb; border-bottom: 3px solid #2563eb; }
+QTabWidget#tabMode QTabBar::tab:hover { color: #2563eb; }
+
+QFrame#stageCard { background: #0b1220; border: 1px solid #dfe6ef; border-radius: 10px; }
+QFrame#stageHead { background: #111a29; border-top-left-radius: 10px; border-top-right-radius: 10px; }
+QLabel#labelStageTitle { color: #e8eef8; font-size: 12px; font-weight: bold; }
+QLabel#labelSourceBadge, QLabel#labelResolutionBadge, QLabel#labelFpsBadge { color: #b8c5d8; background: #182336; border: 1px solid #354257; border-radius: 5px; padding: 3px 7px; font-size: 10px; }
+QLabel#labelImage { background: #0b1220; color: #94a3b8; border: none; font-size: 16px; }
+
+QFrame#panelPreview, QFrame#panelFace, QFrame#panelGesture, QFrame#panelLed { background: #ffffff; border: 1px solid #dfe6ef; border-radius: 10px; }
+QLabel#labelPreviewTitle { font-size: 15px; font-weight: bold; color: #172033; }
+QLabel#labelPreviewSub { font-size: 11px; color: #6d7a90; }
+QLabel#labelPreviewHint { font-size: 10px; color: #96a2b5; }
+QGroupBox#groupBoxCamSetUp { border: 1px solid #edf1f6; border-radius: 8px; margin-top: 18px; padding-top: 12px; font-size: 11px; font-weight: bold; color: #536177; }
+QGroupBox#groupBoxCamSetUp::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
+
+QFrame#footer { background: #fbfcfe; border-top: 1px solid #dfe6ef; }
+QLabel#labelStatus { font-size: 11px; color: #6f7c90; }
+QLabel#labelFps, QLabel#labelResolution, QLabel#labelStats { font-size: 11px; color: #6f7c90; }
+QLabel#labelVersion { font-size: 10px; color: #96a2b5; }
+
+QLabel#tabFacePlaceholder, QLabel#tabGesturePlaceholder, QLabel#tabLedPlaceholder { color: #6d7a90; font-size: 15px; background: #fbfcfe; border: 1px dashed #d5deea; border-radius: 10px; }
+
+QCheckBox { color: #4f5d72; font-size: 12px; }
+QStatusBar { background: #fbfcfe; color: #6f7c90; }

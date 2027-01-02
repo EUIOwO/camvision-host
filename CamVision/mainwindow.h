@@ -28,13 +28,11 @@ public:
     ~MainWindow();
 
 private slots:
-    void on_btnConnect_clicked();
-    void on_btnDisconnect_clicked();
+    void on_btnConnect_clicked();          // 单按钮：连接/断开
     void onConnectionFailed(const QString &reason);
 
     void on_btnCapture_clicked();
-    void on_btnStart_clicked();
-    void on_btnStop_clicked();
+    void on_btnStream_clicked();          // 单按钮：开始视频/停止视频
     void on_btnRefreshPorts_clicked();
 
     void onFrameReady(const QImage &image);
@@ -91,6 +89,7 @@ private:
     //把一次源操作投递到源所在线程执行，UI线程不负责工作线程对象
     void postToSource(const std::function<void(ICameraSource *)> &fn);
 
+    ICameraSource::SourceState m_sourceState = ICameraSource::SourceState::Idle; // 最近一次源状态，供单按钮切换用
     bool m_closePending = false;
     bool m_allowClose = false;
     bool m_autoApplyPending = false;//连接成功后，等设备Ready时把保存的参数下发一次

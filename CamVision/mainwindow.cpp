@@ -19,18 +19,20 @@
 #include <QStatusBar>
 #include <QSettings>
 #include <QCoreApplication>
+#include <QSizePolicy>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
     setWindowTitle("CamVision");
 
-    ui->btnDisconnect->setEnabled(false);
     ui->btnCapture->setEnabled(false);
-    ui->btnStart->setEnabled(false);
-    ui->btnStop->setEnabled(false);
+    ui->btnStream->setEnabled(false);
     ui->labelFps->setText("FPS:0.0");
     ui->labelResolution->setText("Resolution:--");
+
+    // 防止随帧缩放后的 QPixmap 撑大 QLabel 的 sizeHint，导致窗口越变越大
+    ui->labelImage->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
 
     // ui->gridLayout->setRowStretch(1, 1);
 
@@ -97,25 +99,32 @@ MainWindow::~MainWindow()
 
 void MainWindow::on_btnConnect_clicked()
 {
-    Logger::instance().info("用户点击连接");
+    const bool connected = (m_sourceState == ICameraSource::SourceState::Connecting ||
+                            m_sourceState == ICameraSource::SourceState::Ready ||
+                            m_sourceState == ICameraSource::SourceState::Streaming ||
+                            m_sourceState == ICameraSource::SourceState::Stopping);
 
-    m_autoApplyPending = (m_currentSource != nullptr);
+    if (!connected)
+    {
+        Logger::instance().info("用户点击连接");
 
-    ui->labelStatus->setText("Connecting...");
-    ui->labelStatus->setStyleSheet("color:orange;");
+        m_autoApplyPending = (m_currentSource != nullptr);
 
-    const QString endPoint = ui->editIp->currentText(); // 在UI线程读
-    postToSource([endPoint](ICameraSource *s)
-                 {
-                     s->setEndpoint(endPoint); // 工作线程只用值
-                 });
+        ui->labelStatus->setText("Connecting...");
+        ui->labelStatus->setStyleSheet("color:orange;");
 
-    postToSource([](ICameraSource *s)
-                 { s->captureFrame(); });
-}
+        const QString endPoint = ui->editIp->currentText(); // 在UI线程读
+        postToSource([endPoint](ICameraSource *s)
+                     {
+                         s->setEndpoint(endPoint); // 工作线程只用值
+                     });
 
-void MainWindow::on_btnDisconnect_clicked()
-{
+        postToSource([](ICameraSource *s)
+                     { s->captureFrame(); });
+        return;
+    }
+
+    // 已连接/连接中：同一个按钮执行断开（取消）
     Logger::instance().info("用户点击断开");
 
     m_currentImage = QImage();
@@ -125,6 +134,34 @@ void MainWindow::on_btnDisconnect_clicked()
     ui->labelResolution->setText("Resolution:--");
 
     deactivateCurrentSource(ICameraSource::DeactivateReason::Disconnect);
+}
+
+void MainWindow::on_btnStream_clicked()
+{
+    if (m_sourceState == ICameraSource::SourceState::Streaming)
+    {
+        Logger::instance().info("用户点击停止视频");
+        ui->labelStatus->setText("Stopping...");
+        ui->btnStream->setEnabled(false);
+        deactivateCurrentSource(ICameraSource::DeactivateReason::StopStreaming);
+        return;
+    }
+
+    if (m_sourceState != ICameraSource::SourceState::Ready)
+    {
+        return; // 只有设备就绪才允许开始视频
+    }
+
+    Logger::instance().info("用户点击开始视频");
+    const QString endPoint = ui->editIp->currentText(); // 在UI线程读
+    postToSource([endPoint](ICameraSource *s)
+                 {
+                     s->setEndpoint(endPoint); // 工作线程只用值
+                 });
+    postToSource([](ICameraSource *s)
+                 { s->startStream(); });
+
+    ui->btnStream->setEnabled(false); // 等状态回到 Streaming 再恢复
 }
 
 void MainWindow::onFrameReady(const QImage &image)
@@ -160,6 +197,7 @@ void MainWindow::setOfflineState()
     ui->labelStatus->setText("Offline");
     ui->labelStatus->setStyleSheet("color:red;");
     ui->labelFps->setText("FPS:0.0");
+    applyUiState(ICameraSource::SourceState::Idle);
 }
 
 // 日志栏
@@ -221,31 +259,6 @@ void MainWindow::on_btnCapture_clicked()
         Logger::instance().error("图片保存失败");
         QMessageBox::warning(this, "提示", "图片保存失败");
     }
-}
-
-void MainWindow::on_btnStart_clicked()
-{
-    Logger::instance().info("用户点击开始视频");
-    const QString endPoint = ui->editIp->currentText(); // 在UI线程读
-    postToSource([endPoint](ICameraSource *s)
-                 {
-                     s->setEndpoint(endPoint); // 工作线程只用值
-                 });
-    postToSource([](ICameraSource *s)
-                 { s->startStream(); });
-
-    ui->btnStart->setEnabled(false);
-    ui->btnStop->setEnabled(true);
-}
-
-void MainWindow::on_btnStop_clicked()
-{
-    Logger::instance().info("用户点击停止视频");
-
-    ui->btnStart->setEnabled(true);
-    ui->btnStop->setEnabled(false);
-    ui->labelStatus->setText("Stopping...");
-    deactivateCurrentSource(ICameraSource::DeactivateReason::StopStreaming);
 }
 
 void MainWindow::on_btnRefreshPorts_clicked()
@@ -440,16 +453,13 @@ void MainWindow::onSourceDeactivationFinished(ICameraSource::DeactivateReason re
     if (reason == ICameraSource::DeactivateReason::Disconnect)
     {
         setOfflineState();
-        ui->btnCapture->setEnabled(false);
-        ui->btnStart->setEnabled(false);
-        ui->btnStop->setEnabled(false);
+        applyUiState(ICameraSource::SourceState::Idle);
         return;
     }
 
     if (reason == ICameraSource::DeactivateReason::StopStreaming)
     {
-        ui->btnStart->setEnabled(true);
-        ui->btnStop->setEnabled(false);
+        applyUiState(ICameraSource::SourceState::Ready);
         return;
     }
 
@@ -591,19 +601,27 @@ void MainWindow::deactivateCurrentSource(ICameraSource::DeactivateReason reason)
 // 把所有按钮可用性集中到一处
 void MainWindow::applyUiState(ICameraSource::SourceState state)
 {
+    m_sourceState = state;
     const bool idle = (state == ICameraSource::SourceState::Idle || state == ICameraSource::SourceState::Error);
     const bool connecting = (state == ICameraSource::SourceState::Connecting);
     const bool ready = (state == ICameraSource::SourceState::Ready);
     const bool streaming = (state == ICameraSource::SourceState::Streaming);
     const bool stopping = (state == ICameraSource::SourceState::Stopping);
 
-    // 只要不再“正在干活”状态，就必须能再次发起连接
-    ui->btnConnect->setEnabled(idle || ready || streaming || stopping);
-    ui->btnDisconnect->setEnabled(connecting || ready || streaming || stopping);
+    // 单按钮：空闲时是“连接”，其余状态是“断开”
+    ui->btnConnect->setEnabled(idle || connecting || ready || streaming || stopping);
+    ui->btnConnect->setText(idle ? QStringLiteral("连接") : QStringLiteral("断开"));
+
+    // 单按钮：就绪时“开始视频”，推流时“停止视频”
+    ui->btnStream->setEnabled(ready || streaming);
+    if (streaming)
+        ui->btnStream->setText(QStringLiteral("停止视频"));
+    else if (stopping)
+        ui->btnStream->setText(QStringLiteral("停止中..."));
+    else
+        ui->btnStream->setText(QStringLiteral("开始视频"));
 
     ui->btnCapture->setEnabled(ready || streaming);
-    ui->btnStart->setEnabled(ready);
-    ui->btnStop->setEnabled(streaming);
     ui->groupBoxCamSetUp->setEnabled(ready || streaming);
 
     if (idle)
